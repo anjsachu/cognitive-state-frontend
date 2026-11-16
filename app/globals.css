@@ -1,26 +1,119 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Manrope:wght@400;500;600;700&display=swap");
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: dark;
+  --bg: #0a0e0c;
+  --surface: #101613;
+  --surface-raised: #151c18;
+  --ink: #dbe4de;
+  --muted: #77817c;
+  --faint: #515b56;
+  --line: rgba(196, 218, 207, 0.12);
+  --line-strong: rgba(196, 218, 207, 0.22);
+  --accent: #b6f082;
+  --accent-muted: rgba(182, 240, 130, 0.12);
+  --cyan: #9de8dc;
+  --amber: #e5bc73;
+  --danger: #dd7062;
+  --mono: "DM Mono", monospace;
+  --sans: "Manrope", sans-serif;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+  html {
+    background: var(--bg);
+  }
+  body {
+    margin: 0;
+    min-width: 320px;
+    min-height: 100vh;
+    background:
+      radial-gradient(
+        circle at 52% 22%,
+        rgba(80, 111, 92, 0.08),
+        transparent 32%
+      ),
+      var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+  }
+  button,
+  input {
+    font: inherit;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+button {
+  color: inherit;
+}
+.mono-label {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+.neura-panel {
+  border: 1px solid var(--line);
+  background: rgba(16, 22, 19, 0.82);
+}
+.neura-button {
+  display: inline-flex;
+  height: 34px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.02);
+  padding: 0 12px;
+  color: #aeb8b2;
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transition: 160ms ease;
+  cursor: pointer;
+}
+.neura-button:hover {
+  border-color: rgba(182, 240, 130, 0.38);
+  color: var(--accent);
+}
+.neura-button-primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #14200f;
+  font-weight: 600;
+}
+.neura-button-primary:hover {
+  background: #ccffa0;
+  color: #14200f;
+}
+.scrollbar-thin {
+  scrollbar-color: #334039 transparent;
+  scrollbar-width: thin;
+}
+@keyframes neura-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes neura-speak {
+  from {
+    transform: scaleY(0.35);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
 }

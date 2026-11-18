@@ -1,6 +1,6 @@
 "use client";
-
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { identifyFace } from "@/lib/backend/identity";
 import {
   mergeBackendData,
   useBackendSession,
@@ -20,6 +20,42 @@ import InterventionsPanel from "./InterventionsPanel";
 import OverlayLayersPanel from "./OverlayLayersPanel";
 import StateScoresPanel from "./StateScoresPanel";
 
+// How the face recognition result is shown in the top bar
+function identityLabel(identity) {
+  if (!identity) return null;
+  switch (identity.status) {
+    case "checking":
+      return { text: "Face ID · checking…", color: "text-[var(--muted)]" };
+    case "recognised":
+      return {
+        text: `Face ID · ${identity.participant} (${identity.similarity?.toFixed(2)})`,
+        color: "text-[var(--accent)]",
+      };
+    case "new":
+      return {
+        text: `Face ID · new: ${identity.participant}`,
+        color: "text-[#9de8dc]",
+      };
+    case "taken":
+      return {
+        text: `Face ID · ${identity.participant} already taken`,
+        color: "text-[var(--danger)]",
+      };
+    case "uncertain":
+      return {
+        text: "Face ID · not sure, calibrating",
+        color: "text-[var(--amber)]",
+      };
+    case "unclear":
+      return {
+        text: "Face ID · face unclear, calibrating",
+        color: "text-[var(--amber)]",
+      };
+    default:
+      return { text: "Face ID · off", color: "text-[var(--faint)]" };
+  }
+}
+
 export default function DashboardShell() {
   const [sessionState, setSessionState] = useState("idle");
   const [calibrationCountdown, setCalibrationCountdown] = useState(5);
@@ -35,23 +71,35 @@ export default function DashboardShell() {
     true,
   ]);
   const [eventNotice, setEventNotice] = useState("");
+  // Whether the backend may keep face images and audio of this participant
+  const [saveMedia, setSaveMedia] = useState(true);
+  // Face recognition before each session: { status, participant, similarity, message, token }
+  const [identity, setIdentity] = useState(null);
   const recording = sessionState === "recording";
   // Only the session clock still comes from here
   const { snapshot: mockSnapshot, setSnapshot } =
     useResearchMockData(recording);
-
   // Real camera and face tracking. The camera is on from calibration until the session stops.
   const tracking = useFaceTracking(sessionState !== "idle");
   const { beginCalibration, endCalibration } = tracking;
   const faceDetected = tracking.metrics?.faceDetected ?? false;
   const faceReady = tracking.status === "running" && faceDetected;
+  // The latest browser-side measurements, for the backend's session record
+  const metricsRef = useRef(null);
+  useEffect(() => {
+    metricsRef.current = tracking.metrics;
+  }, [tracking.metrics]);
 
-  // Python backend: alertness, engagement, face emotion and voice emotion.
+  // Python backend: alertness, engagement, face emotion, voice emotion,
+  // intervention rules and the recording of the session.
   const backend = useBackendSession({
     active: recording,
     participantId,
     frameRef: tracking.frameRef,
     videoRef: tracking.videoRef,
+    metricsRef,
+    recordMedia: saveMedia,
+    identityToken: identity?.token ?? null,
   });
 
   // Live values replace the placeholder values with the same names.
@@ -78,12 +126,61 @@ export default function DashboardShell() {
     scoreNote = "Model not loaded";
   else if (!cognitive) scoreNote = "Collecting data";
   else if (cognitive.status === "no_face") scoreNote = "Face not visible";
-  else if (!cognitive.calibrated) {
+  else if (!cognitive.calibrated && cognitive.profile_pending) {
+    // A returning participant: their saved baseline is used after a 10 s setup check
+    scoreNote = "Checking saved profile";
+  } else if (!cognitive.calibrated) {
     const left = cognitive.calibration_left_s ?? 0;
     scoreNote = `Calibrating ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+  } else if (cognitive.scores && cognitive.scores.drowsiness == null) {
+    // The alertness model reads the last 60 s and waits until the face is back in most of it
+    scoreNote = "Drowsiness: needs 60 s of face";
   }
   const emotionNote =
     backend.status === "error" ? backend.error : backend.micError;
+
+  const noticeTimer = useRef(0);
+  function notify(text, ms = 2400) {
+    setEventNotice(text);
+    window.clearTimeout(noticeTimer.current);
+    noticeTimer.current = window.setTimeout(() => setEventNotice(""), ms);
+  }
+
+  // Face recognition runs during the 5-second calibration. The face decides who this is:
+  // a recognised participant replaces the typed ID and skips the 3-minute calibration.
+  useEffect(() => {
+    if (sessionState !== "calibrating") return;
+    const controller = new AbortController();
+    setIdentity({ status: "checking" });
+    identifyFace({
+      frameRef: tracking.frameRef,
+      videoRef: tracking.videoRef,
+      participant: participantId,
+      signal: controller.signal,
+    })
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        setIdentity(result);
+        if (result.status === "recognised") {
+          setParticipantId(result.participant);
+          notify(result.message, 4000);
+        } else if (result.status === "taken") {
+          // The typed ID belongs to another person's face: do not start
+          setSessionState("idle");
+          notify(result.message, 6000);
+        }
+      })
+      .catch(() => {}); // stopped before it finished
+    return () => {
+      controller.abort();
+      setIdentity((current) =>
+        current?.status === "checking" ? null : current,
+      );
+    };
+    // The ID is read once, when the calibration starts
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionState, tracking.frameRef, tracking.videoRef]);
+  const identityDone = Boolean(identity) && identity.status !== "checking";
 
   // The 5-second calibration only counts while a face is in view.
   // If the face is lost, it starts again.
@@ -96,54 +193,60 @@ export default function DashboardShell() {
     }, 1000);
     return () => window.clearInterval(timer);
   }, [sessionState, faceReady, beginCalibration]);
-
+  // The session starts when the 5 seconds are over and the face recognition has answered
   useEffect(() => {
     if (
       sessionState === "calibrating" &&
       faceReady &&
-      calibrationCountdown === 0
+      calibrationCountdown === 0 &&
+      identityDone
     ) {
       endCalibration();
       setSessionState("recording");
     }
-  }, [calibrationCountdown, sessionState, faceReady, endCalibration]);
-
+  }, [
+    calibrationCountdown,
+    sessionState,
+    faceReady,
+    endCalibration,
+    identityDone,
+  ]);
   function startCalibration() {
     setSnapshot(initialSnapshot);
     setCalibrationCountdown(5);
     setSessionState("calibrating");
   }
-
   function toggleSession() {
     if (sessionState === "idle") {
       startCalibration();
     } else setSessionState("idle");
   }
-
   const clock = (seconds) =>
     `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(Math.floor(seconds) % 60).padStart(2, "0")}`;
 
   // Mark event: saved at once in the session log on the backend. There is no
   // text box on purpose, because a pop-up would pause the camera tracking.
   function markEvent() {
-    if (!recording) {
-      setEventNotice("Start a session before marking events");
-    } else {
-      const saved = backend.sendMarker(`Marker ${backend.markers.length + 1}`);
-      setEventNotice(
+    if (recording) {
+      const count = backend.events.filter(
+        (event) => event.kind === "marker",
+      ).length;
+      const saved = backend.sendMarker(`Marker ${count + 1}`);
+      notify(
         saved
           ? `Event saved at ${clock(snapshot.elapsed)}`
           : "Not saved: backend offline",
       );
+      return;
     }
-    window.setTimeout(() => setEventNotice(""), 2400);
+    notify("Start a session before marking events");
   }
 
-  const events = backend.markers.map((marker) => ({
-    time: clock(marker.t),
-    kind: "marker",
-    text: marker.note,
-  }));
+  // A self-rating by the participant. These are the labels for retraining the models.
+  function rateSleepiness(value) {
+    const saved = backend.sendRating("sleepiness_kss", value);
+    notify(saved ? `Sleepiness ${value} saved` : "Not saved: backend offline");
+  }
 
   // Which inputs are really working right now
   const inputStatus = {
@@ -151,7 +254,6 @@ export default function DashboardShell() {
     voice: backend.micReady ? "live" : "off",
     server: backend.status === "live" ? "live" : "off",
   };
-
   function exportData() {
     const payload = JSON.stringify(
       {
@@ -159,12 +261,14 @@ export default function DashboardShell() {
         studyName,
         exportedAt: new Date().toISOString(),
         snapshot,
-        // Latest model outputs. The full record of the session is in backend/logs.
+        // Latest model outputs. The full record of the session is saved on the backend.
         cognitive: backend.cognitive,
         emotions: backend.emotions,
         fused: backend.fused,
         scoreHistory: backend.scoreHistory,
-        markers: backend.markers,
+        session: backend.session,
+        identity: identity && { ...identity, token: undefined },
+        events: backend.events,
         // Every blink, yawn and nod detected since calibration (times in ms since page load).
         faceEvents: tracking.getEvents(),
       },
@@ -179,7 +283,6 @@ export default function DashboardShell() {
     anchor.click();
     URL.revokeObjectURL(anchor.href);
   }
-
   return (
     <main className="min-h-screen w-full max-w-full overflow-x-hidden bg-[var(--bg)]">
       <DashboardHeader
@@ -195,7 +298,34 @@ export default function DashboardShell() {
         <span className="mb-3 font-[var(--mono)] text-[8px] uppercase tracking-[.13em] text-[var(--accent)]">
           Live
         </span>
-        <label className="mb-2 ml-auto flex h-8 min-w-0 items-center border border-[var(--line)] px-3">
+        {backend.session && (
+          <span className="mb-3 ml-5 truncate font-[var(--mono)] text-[8px] uppercase tracking-[.13em] text-[var(--danger)]">
+            ● Rec {backend.session.id}
+            {backend.session.recordMedia ? "" : " (measurements only)"}
+          </span>
+        )}
+        {identityLabel(identity) && (
+          <span
+            title={identity.message}
+            className={`mb-3 ml-5 truncate font-[var(--mono)] text-[8px] uppercase tracking-[.13em] ${identityLabel(identity).color}`}
+          >
+            {identityLabel(identity).text}
+          </span>
+        )}
+        <label
+          className="mb-2 ml-auto flex h-8 shrink-0 items-center gap-2 border border-[var(--line)] px-3"
+          title="Untick for participants who did not agree to their face images and voice being stored. Measurements and predictions are always recorded."
+        >
+          <input
+            type="checkbox"
+            checked={saveMedia}
+            disabled={sessionState !== "idle"}
+            onChange={(event) => setSaveMedia(event.target.checked)}
+            className="accent-[var(--accent)]"
+          />
+          <span className="mono-label">Save images + audio</span>
+        </label>
+        <label className="mb-2 ml-2 flex h-8 min-w-0 items-center border border-[var(--line)] px-3">
           <span className="mono-label mr-2 shrink-0">Study</span>
           <input
             aria-label="Study name"
@@ -257,7 +387,12 @@ export default function DashboardShell() {
           note={emotionNote}
           active={recording}
         />
-        <InterventionsPanel items={events} active={recording} />
+        <InterventionsPanel
+          items={backend.events}
+          active={recording}
+          elapsed={snapshot.elapsed}
+          onRate={rateSleepiness}
+        />
       </div>
 
       {eventNotice && (

@@ -1,35 +1,21 @@
 "use client";
 
 // components/study/NotesEditor.js
-// The notes box. Records how the learner writes:
-// - every key press and release (category only, never the actual key)
-// - every change to the text: what kind, where, how much was added and removed
-//   (and the changed text itself, only if the learner agreed to text storage)
-// - pastes, with where the text came from (pdf, ai, notes or outside)
-// - copies, cuts, text selections, and focus in and out of the box
-// - a snapshot of the whole text every 30 seconds (text only with consent)
-// Edits and snapshots also record which PDF page was on screen at that moment.
-// The notes are also kept in this browser, so a page reload doesn't lose them.
+// The notes box. Typing is recorded by lib/client/typingLogger.js
+// (keys as categories only, edits, pastes with their source, copies, selections, focus).
+// On top of that, this box:
+// - takes a snapshot of the whole text at the start, every 30 seconds and at the end
+//   (the text itself only with text consent)
+// - keeps the notes in this browser, so a page reload doesn't lose them
 
 import { useEffect, useRef } from "react";
 import { useLogger } from "./LoggerProvider.js";
-import { keyCategory } from "../../lib/client/keyCategory.js";
-import { diffText } from "../../lib/client/textDiff.js";
-import {
-  startClipboardTracking,
-  pasteSourceOf,
-} from "../../lib/client/clipboardTracker.js";
-import { getCurrentPage } from "../../lib/client/position.js";
+import { attachTypingLogger } from "../../lib/client/typingLogger.js";
+import { withPage } from "../../lib/client/position.js";
 
 const SNAPSHOT_EVERY_MS = 30000;
 const SAVE_DELAY_MS = 400;
 const notesKey = (sessionId) => `studylog:notes:${sessionId}`;
-
-// Adds the PDF page on screen, if there is a PDF
-function withPage(fields) {
-  const page = getCurrentPage();
-  return page ? { ...fields, page } : fields;
-}
 
 export default function NotesEditor({
   placeholder = "Take your notes here…",
@@ -43,20 +29,17 @@ export default function NotesEditor({
 
     const box = boxRef.current;
     const storeText = session.consent?.storeText === true;
-    const base = { target: "notes" };
-
-    let text = ""; // the text before the next edit
+    let typing = null;
     let lastSnapshotText = null;
-    let selectionBefore = { start: 0, end: 0 };
     let saveTimer = null;
     let ended = false; // after "End session" the notes are no longer kept in the browser
 
     // ----- keep the notes in this browser -----
     const saveNow = () => {
       clearTimeout(saveTimer);
-      if (ended) return;
+      if (ended || !typing) return;
       try {
-        localStorage.setItem(notesKey(session.sessionId), text);
+        localStorage.setItem(notesKey(session.sessionId), typing.getText());
       } catch {
         // storage full or blocked: the notes are still on screen
       }
@@ -67,103 +50,33 @@ export default function NotesEditor({
     };
 
     try {
-      text = localStorage.getItem(notesKey(session.sessionId)) ?? "";
+      box.value = localStorage.getItem(notesKey(session.sessionId)) ?? "";
     } catch {
-      text = "";
+      box.value = "";
     }
-    box.value = text;
+
+    typing = attachTypingLogger(box, {
+      target: "notes",
+      log,
+      storeText,
+      onEdit: saveSoon,
+    });
 
     // ----- snapshots -----
     const snapshot = (reason) => {
+      const text = typing.getText();
       if (reason === "timer" && text === lastSnapshotText) return; // nothing changed
-      const fields = withPage({ ...base, docLen: text.length, label: reason });
+      const fields = withPage({
+        target: "notes",
+        docLen: text.length,
+        label: reason,
+      });
       if (storeText) fields.text = text;
       log("snapshot", fields);
       lastSnapshotText = text;
     };
     snapshot("start"); // the starting point for rebuilding the notes from the edits
 
-    // ----- keys -----
-    const onKeyDown = (e) =>
-      log(
-        "keydown",
-        {
-          ...base,
-          keyCat: keyCategory(e),
-          repeat: e.repeat,
-          composing: e.isComposing,
-        },
-        e.timeStamp,
-      );
-    const onKeyUp = (e) =>
-      log(
-        "keyup",
-        { ...base, keyCat: keyCategory(e), composing: e.isComposing },
-        e.timeStamp,
-      );
-
-    // ----- edits -----
-    const onBeforeInput = () => {
-      selectionBefore = { start: box.selectionStart, end: box.selectionEnd };
-    };
-    const onInput = (e) => {
-      const after = box.value;
-      const { at, removedText, insertedText } = diffText(text, after);
-      text = after;
-
-      const fields = withPage({
-        ...base,
-        inputType: e.inputType || "unknown",
-        added: insertedText.length,
-        removed: removedText.length,
-        caret: at,
-        selLen: Math.max(0, selectionBefore.end - selectionBefore.start),
-        docLen: after.length,
-      });
-      if (storeText && insertedText) fields.insertedText = insertedText;
-      if (storeText && removedText) fields.deletedText = removedText;
-
-      log("edit", fields, e.timeStamp);
-      saveSoon();
-    };
-
-    // ----- clipboard, selection and focus -----
-    const onPaste = (e) => {
-      const pasted = e.clipboardData?.getData("text/plain") ?? "";
-      log(
-        "paste",
-        withPage({
-          ...base,
-          pasteSource: pasteSourceOf(pasted),
-          added: pasted.length,
-        }),
-        e.timeStamp,
-      );
-    };
-    const onCopyOrCut = (e) =>
-      log(
-        e.type,
-        { ...base, selLen: Math.max(0, box.selectionEnd - box.selectionStart) },
-        e.timeStamp,
-      );
-    const onSelect = (e) =>
-      log(
-        "selection",
-        {
-          ...base,
-          caret: box.selectionStart,
-          selLen: box.selectionEnd - box.selectionStart,
-        },
-        e.timeStamp,
-      );
-    const onFocus = (e) =>
-      log("focus", { ...base, focused: true }, e.timeStamp);
-    const onBlur = (e) => {
-      log("focus", { ...base, focused: false }, e.timeStamp);
-      saveNow();
-    };
-
-    const stopClipboard = startClipboardTracking();
     const snapshotTimer = setInterval(
       () => snapshot("timer"),
       SNAPSHOT_EVERY_MS,
@@ -179,34 +92,16 @@ export default function NotesEditor({
       }
     });
 
-    box.addEventListener("keydown", onKeyDown);
-    box.addEventListener("keyup", onKeyUp);
-    box.addEventListener("beforeinput", onBeforeInput);
-    box.addEventListener("input", onInput);
-    box.addEventListener("paste", onPaste);
-    box.addEventListener("copy", onCopyOrCut);
-    box.addEventListener("cut", onCopyOrCut);
-    box.addEventListener("select", onSelect);
-    box.addEventListener("focus", onFocus);
-    box.addEventListener("blur", onBlur);
+    box.addEventListener("blur", saveNow);
     window.addEventListener("pagehide", saveNow);
 
     return () => {
-      box.removeEventListener("keydown", onKeyDown);
-      box.removeEventListener("keyup", onKeyUp);
-      box.removeEventListener("beforeinput", onBeforeInput);
-      box.removeEventListener("input", onInput);
-      box.removeEventListener("paste", onPaste);
-      box.removeEventListener("copy", onCopyOrCut);
-      box.removeEventListener("cut", onCopyOrCut);
-      box.removeEventListener("select", onSelect);
-      box.removeEventListener("focus", onFocus);
-      box.removeEventListener("blur", onBlur);
+      box.removeEventListener("blur", saveNow);
       window.removeEventListener("pagehide", saveNow);
       clearInterval(snapshotTimer);
       unregisterEnd();
-      stopClipboard();
       saveNow();
+      typing.detach();
     };
   }, [session, log, registerBeforeEnd]);
 
@@ -219,14 +114,14 @@ export default function NotesEditor({
       style={{
         width: "100%",
         height,
-        minHeight: 200,
+        minHeight: 160,
         padding: 12,
         fontSize: 15,
         lineHeight: 1.6,
         fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
         border: "1px solid #ccc",
         borderRadius: 8,
-        resize: "vertical",
+        resize: "none",
         boxSizing: "border-box",
       }}
     />

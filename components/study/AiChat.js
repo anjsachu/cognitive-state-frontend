@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLogger } from "./LoggerProvider.js";
 import { attachTypingLogger } from "../../lib/client/typingLogger.js";
 import { getCurrentPage, withPage } from "../../lib/client/position.js";
+import { Icon, cx } from "./ui.js";
 
 const MAX_QUESTION_LENGTH = 2000;
 const BASE = { target: "ai" };
@@ -33,13 +34,9 @@ function loadMessages(sessionId) {
   }
 }
 
-const bubble = {
-  you: { alignSelf: "flex-end", background: "#e3efff" },
-  ai: { alignSelf: "flex-start", background: "#fff", border: "1px solid #ddd" },
-  error: { alignSelf: "flex-start", background: "#fdecea", color: "#b00020" },
-};
+const BUBBLE = { you: "student", ai: "ai", error: "error" };
 
-export default function AiChat({ height = 260 }) {
+export default function AiChat() {
   const { session, log, registerBeforeEnd } = useLogger();
   const boxRef = useRef(null);
   const listRef = useRef(null);
@@ -201,69 +198,41 @@ export default function AiChat({ height = 260 }) {
   }
 
   return (
-    <section
-      data-log-target="ai"
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        height,
-        minHeight: 0,
-        border: "1px solid #ccc",
-        borderRadius: 8,
-        overflow: "hidden",
-      }}
-    >
-      <div
-        style={{
-          padding: "6px 10px",
-          borderBottom: "1px solid #ddd",
-          fontSize: 14,
-        }}
-      >
-        <strong>Ask the AI</strong>{" "}
-        <span style={{ color: "#666" }}>
-          (test mode: answers are not real yet)
-        </span>
+    <section data-log-target="ai" className="aiPanel">
+      <div className="panelTitle">
+        <div>
+          <span className="aiStar" aria-hidden="true">
+            ✦
+          </span>
+          <h2>Ask the AI</h2>
+        </div>
+        <span className="testMode">Test mode</span>
       </div>
+      <p className="modeNote">(test mode: answers are not real yet)</p>
 
-      <div
-        ref={listRef}
-        aria-live="polite"
-        style={{
-          flex: 1,
-          minHeight: 0,
-          overflow: "auto",
-          padding: 10,
-          display: "flex",
-          flexDirection: "column",
-          gap: 8,
-          background: "#fafafa",
-          fontSize: 14,
-        }}
-      >
-        {messages.length === 0 && (
-          <p style={{ color: "#666", margin: 0 }}>
-            Stuck on something in the lecture? Ask a question here.
-          </p>
+      <div ref={listRef} aria-live="polite" className="chat">
+        {messages.length === 0 && !waiting && (
+          <div className="chatEmpty">
+            <span className="aiStar" aria-hidden="true">
+              ✦
+            </span>
+            <p>
+              Stuck on something in the lecture?
+              <br />
+              Ask a question here.
+            </p>
+          </div>
         )}
         {messages.map((m) => (
           <div
             key={m.id}
             data-role={m.role}
-            style={{
-              ...bubble[m.role],
-              maxWidth: "85%",
-              padding: "6px 10px",
-              borderRadius: 8,
-              whiteSpace: "pre-wrap",
-            }}
+            className={cx("bubble", BUBBLE[m.role])}
           >
             {m.text}
           </div>
         ))}
-        {waiting && (
-          <p style={{ color: "#666", margin: 0 }}>The AI is thinking…</p>
-        )}
+        {waiting && <p className="thinking">The AI is thinking…</p>}
       </div>
 
       <form
@@ -271,12 +240,7 @@ export default function AiChat({ height = 260 }) {
           e.preventDefault();
           send();
         }}
-        style={{
-          display: "flex",
-          gap: 8,
-          padding: 8,
-          borderTop: "1px solid #ddd",
-        }}
+        className="chatInput"
       >
         <textarea
           ref={boxRef}
@@ -286,20 +250,13 @@ export default function AiChat({ height = 260 }) {
           aria-label="Question for the AI"
           onKeyDown={onKeyDown}
           onChange={(e) => setHasText(e.target.value.trim().length > 0)}
-          style={{
-            flex: 1,
-            padding: 8,
-            fontSize: 14,
-            resize: "none",
-            fontFamily: "inherit",
-          }}
         />
         <button
           type="submit"
+          aria-label="Send question"
           disabled={!hasText || waiting}
-          style={{ padding: "0 14px", cursor: "pointer" }}
         >
-          Send
+          <Icon name="send" />
         </button>
       </form>
     </section>

@@ -1,7 +1,7 @@
 "use client";
 
 // components/study/MediaControls.js
-// Camera and microphone switches. Records only WHEN each one is on or off
+// Camera and microphone switches in the top bar. Records only WHEN each one is on or off
 // (a "modality" event with camera: true/false and mic: true/false), never any picture or sound.
 // The text-only models use this to know which other signals were available at each moment.
 // Later, the camera and voice models can use these streams; for now nothing leaves the browser.
@@ -14,8 +14,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLogger } from "./LoggerProvider.js";
+import { Icon, cx } from "./ui.js";
 
 const NAMES = { camera: "camera", mic: "microphone" };
+const LABELS = { camera: "Camera", mic: "Microphone" };
+const ICONS = { camera: "camera", mic: "mic" };
 const ASK = { camera: { video: true }, mic: { audio: true } };
 
 export default function MediaControls() {
@@ -141,69 +144,46 @@ export default function MediaControls() {
   if (!session) return null;
 
   return (
-    <section
-      style={{
-        border: "1px solid #ccc",
-        borderRadius: 8,
-        padding: 12,
-        fontSize: 14,
-        display: "flex",
-        gap: 12,
-        maxWidth: 520,
-      }}
-    >
-      <div style={{ display: "grid", gap: 8, alignContent: "start" }}>
-        <strong>Camera and microphone</strong>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          {["camera", "mic"].map((kind) => (
-            <button
-              key={kind}
-              type="button"
-              aria-pressed={on[kind]}
-              disabled={!allowed[kind] || busy !== null}
-              onClick={() => (on[kind] ? turnOff(kind) : turnOn(kind))}
-              style={{ padding: "6px 10px", cursor: "pointer" }}
-            >
-              <span style={{ color: on[kind] ? "#1b8a3a" : "#999" }}>●</span>{" "}
-              {busy === kind
-                ? "Starting…"
-                : `${on[kind] ? "Turn off" : "Turn on"} ${NAMES[kind]}`}
-            </button>
-          ))}
-        </div>
-        <small style={{ color: "#555" }}>
-          Only on and off is recorded. No picture or sound is saved.
-        </small>
-        {(!allowed.camera || !allowed.mic) && (
-          <small style={{ color: "#555" }}>
-            {!allowed.camera && !allowed.mic
-              ? "You did not agree to camera or microphone use, so both stay off."
-              : `You did not agree to ${!allowed.camera ? "camera" : "microphone"} use, so it stays off.`}
-          </small>
-        )}
-        {message && (
-          <p role="alert" style={{ margin: 0, color: "#8a5a00" }}>
-            {message}
-          </p>
-        )}
-      </div>
-      {on.camera && (
-        <video
-          ref={videoRef}
-          autoPlay
-          muted
-          playsInline
-          style={{
-            width: 120,
-            height: 90,
-            objectFit: "cover",
-            borderRadius: 6,
-            background: "#000",
-            flexShrink: 0,
-          }}
-          aria-label="Your camera (only shown here, not recorded)"
-        />
+    <>
+      {["camera", "mic"].map((kind) => (
+        <button
+          key={kind}
+          type="button"
+          className={cx("pill", on[kind] && "on")}
+          aria-pressed={on[kind]}
+          aria-label={`${on[kind] ? "Turn off" : "Turn on"} ${NAMES[kind]}`}
+          title={
+            allowed[kind]
+              ? "Only on and off is recorded. No picture or sound is saved."
+              : `You did not agree to ${NAMES[kind]} use at the start, so it stays off.`
+          }
+          disabled={!allowed[kind] || busy !== null}
+          onClick={() => (on[kind] ? turnOff(kind) : turnOn(kind))}
+        >
+          <Icon name={ICONS[kind]} size={16} />
+          {busy === kind ? "Starting…" : LABELS[kind]}{" "}
+          <span>{on[kind] ? "On" : "Off"}</span>
+        </button>
+      ))}
+      {message && (
+        <span role="alert" className="mediaNote">
+          {message}
+        </span>
       )}
-    </section>
+      {on.camera && (
+        <div className="cameraPreview">
+          <video
+            ref={videoRef}
+            autoPlay
+            muted
+            playsInline
+            aria-label="Your camera (only shown here, not recorded)"
+          />
+          <div>
+            <span className="liveDot" /> Camera on
+          </div>
+        </div>
+      )}
+    </>
   );
 }

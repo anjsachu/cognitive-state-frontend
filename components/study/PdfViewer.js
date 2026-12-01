@@ -21,6 +21,7 @@ import { Document, Page, pdfjs } from "react-pdf";
 import "react-pdf/dist/Page/TextLayer.css";
 import { useLogger } from "./LoggerProvider.js";
 import { setCurrentPage } from "../../lib/client/position.js";
+import { Icon } from "./ui.js";
 
 // Must be set in the same file that renders <Document> (see the react-pdf docs)
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
@@ -29,23 +30,12 @@ pdfjs.GlobalWorkerOptions.workerSrc = new URL(
 ).toString();
 
 const ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2];
-const PAGE_GAP = 16; // px between pages
+const PAGE_GAP = 24; // px between pages
 const DRAW_AROUND = 2; // draw this many pages above and below the current one
-const PADDING = 16;
+const PADDING = 28; // same as .pdfScroll in study.css
 const BASE = { target: "pdf" };
 
-const toolbarButton = { padding: "4px 10px", fontSize: 14, cursor: "pointer" };
-// position: relative makes each page's offsetTop count from the top of this box
-const scrollBoxStyle = {
-  flex: 1,
-  minHeight: 0,
-  overflow: "auto",
-  background: "#f2f2f2",
-  padding: PADDING,
-  position: "relative",
-};
-
-export default function PdfViewer({ materialId }) {
+export default function PdfViewer({ materialId, title }) {
   const { log } = useLogger();
   const scrollRef = useRef(null);
   const pageRefs = useRef(new Map());
@@ -189,70 +179,51 @@ export default function PdfViewer({ materialId }) {
   useEffect(() => () => setCurrentPage(null), []);
 
   return (
-    <section
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        height: "100%",
-        minHeight: 0,
-        border: "1px solid #ccc",
-        borderRadius: 8,
-      }}
-    >
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 8,
-          padding: "6px 10px",
-          borderBottom: "1px solid #ddd",
-          fontSize: 14,
-        }}
-      >
-        <span style={{ flex: 1 }}>
-          {pageCount > 0 ? `Page ${page} of ${pageCount}` : "Loading…"}
-        </span>
-        <button
-          type="button"
-          style={toolbarButton}
-          disabled={zoomIndex <= 0}
-          onClick={() => changeZoom(ZOOM_STEPS[zoomIndex - 1])}
-          aria-label="Zoom out"
-        >
-          −
-        </button>
-        <span style={{ minWidth: 44, textAlign: "center" }}>
-          {Math.round(zoom * 100)}%
-        </span>
-        <button
-          type="button"
-          style={toolbarButton}
-          disabled={zoomIndex >= ZOOM_STEPS.length - 1}
-          onClick={() => changeZoom(ZOOM_STEPS[zoomIndex + 1])}
-          aria-label="Zoom in"
-        >
-          +
-        </button>
-        <button
-          type="button"
-          style={toolbarButton}
-          disabled={zoom === 1}
-          onClick={() => changeZoom(1)}
-        >
-          Fit width
-        </button>
+    <section className="pdfPanel">
+      <div className="panelToolbar">
+        <div>
+          <Icon name="file" />
+          <b>{title || "Lecture"}</b>
+        </div>
+        <div className="pdfTools">
+          <span>
+            {pageCount > 0 ? `Page ${page} of ${pageCount}` : "Loading…"}
+          </span>
+          <button
+            type="button"
+            disabled={zoomIndex <= 0}
+            onClick={() => changeZoom(ZOOM_STEPS[zoomIndex - 1])}
+            aria-label="Zoom out"
+          >
+            −
+          </button>
+          <span className="zoomValue">{Math.round(zoom * 100)}%</span>
+          <button
+            type="button"
+            disabled={zoomIndex >= ZOOM_STEPS.length - 1}
+            onClick={() => changeZoom(ZOOM_STEPS[zoomIndex + 1])}
+            aria-label="Zoom in"
+          >
+            +
+          </button>
+          <button
+            type="button"
+            disabled={zoom === 1}
+            onClick={() => changeZoom(1)}
+          >
+            Fit width
+          </button>
+        </div>
       </div>
 
-      <div ref={scrollRef} data-log-target="pdf" style={scrollBoxStyle}>
+      <div ref={scrollRef} data-log-target="pdf" className="pdfScroll">
         {loadError ? (
-          <p style={{ color: "#b00020" }}>
-            Could not load the PDF: {loadError}
-          </p>
+          <p className="pdfMessage">Could not load the PDF: {loadError}</p>
         ) : (
           <Document
             file={`/api/materials/${materialId}/file`}
             suspense={false}
-            loading={<p>Loading the PDF…</p>}
+            loading={<p className="pdfMessage">Loading the PDF…</p>}
             onLoadSuccess={onLoadSuccess}
             onLoadError={(err) => setLoadError(err.message)}
           >
@@ -267,13 +238,11 @@ export default function PdfViewer({ materialId }) {
                     else pageRefs.current.delete(number);
                   }}
                   data-page={number}
+                  className="pdfPage"
                   style={{
                     width: pageWidth,
                     height: pageHeight,
-                    margin: `0 auto ${PAGE_GAP}px`,
-                    background: "#fff",
-                    boxShadow: "0 1px 3px rgba(0,0,0,0.15)",
-                    overflow: "hidden",
+                    marginBottom: PAGE_GAP,
                   }}
                 >
                   {draw && (

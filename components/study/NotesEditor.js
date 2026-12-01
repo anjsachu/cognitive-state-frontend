@@ -12,15 +12,13 @@ import { useEffect, useRef } from "react";
 import { useLogger } from "./LoggerProvider.js";
 import { attachTypingLogger } from "../../lib/client/typingLogger.js";
 import { withPage } from "../../lib/client/position.js";
+import { Icon } from "./ui.js";
 
 const SNAPSHOT_EVERY_MS = 30000;
 const SAVE_DELAY_MS = 400;
 const notesKey = (sessionId) => `studylog:notes:${sessionId}`;
 
-export default function NotesEditor({
-  placeholder = "Take your notes here…",
-  height = 320,
-}) {
+export default function NotesEditor({ placeholder = "Take your notes here…" }) {
   const { session, log, registerBeforeEnd } = useLogger();
   const boxRef = useRef(null);
 
@@ -106,24 +104,20 @@ export default function NotesEditor({
   }, [session, log, registerBeforeEnd]);
 
   return (
-    <textarea
-      ref={boxRef}
-      data-log-target="notes"
-      placeholder={placeholder}
-      spellCheck
-      style={{
-        width: "100%",
-        height,
-        minHeight: 160,
-        padding: 12,
-        fontSize: 15,
-        lineHeight: 1.6,
-        fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
-        border: "1px solid #ccc",
-        borderRadius: 8,
-        resize: "none",
-        boxSizing: "border-box",
-      }}
-    />
+    <section className="notesPanel">
+      <div className="panelTitle">
+        <div>
+          <Icon name="note" />
+          <h2>Your notes</h2>
+        </div>
+      </div>
+      <textarea
+        ref={boxRef}
+        data-log-target="notes"
+        aria-label="Notes"
+        placeholder={placeholder}
+        spellCheck
+      />
+    </section>
   );
 }

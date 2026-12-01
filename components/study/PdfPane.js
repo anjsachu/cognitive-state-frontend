@@ -7,9 +7,13 @@ import dynamic from "next/dynamic";
 
 const PdfViewer = dynamic(() => import("./PdfViewer.js"), {
   ssr: false,
-  loading: () => <p>Loading the PDF viewer…</p>,
+  loading: () => (
+    <section className="pdfPanel">
+      <p className="loading">Loading the PDF viewer…</p>
+    </section>
+  ),
 });
 
-export default function PdfPane({ materialId }) {
-  return <PdfViewer materialId={materialId} />;
+export default function PdfPane({ materialId, title }) {
+  return <PdfViewer materialId={materialId} title={title} />;
 }

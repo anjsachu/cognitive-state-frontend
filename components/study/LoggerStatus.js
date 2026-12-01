@@ -1,91 +1,59 @@
 "use client";
 
 // components/study/LoggerStatus.js
-// A small panel that shows what the logger is doing. Useful while testing;
-// hide it from participants later.
+// The testing strip under the top bar: what the logger is doing right now.
+// Shown only while "Show the testing strip" is on (Researcher tools → Settings).
 
-import { useState } from "react";
 import { useLogger, useLoggerStatus } from "./LoggerProvider.js";
-
-const row = {
-  display: "flex",
-  justifyContent: "space-between",
-  padding: "2px 0",
-};
+import { SHOW_CHECK_IN_NOW } from "./CheckIns.js";
 
 export default function LoggerStatus() {
-  const { session, log, end } = useLogger();
+  const { session, log } = useLogger();
   const status = useLoggerStatus();
-  const [ending, setEnding] = useState(false);
 
   if (!session) return null;
 
-  async function onEnd() {
-    setEnding(true);
-    await end("completed");
-  }
-
   return (
-    <section
-      style={{
-        border: "1px solid #ccc",
-        borderRadius: 8,
-        padding: 12,
-        maxWidth: 520,
-        fontSize: 14,
-      }}
-    >
-      <div style={row}>
-        <span>Participant</span>
-        <strong>{session.participantCode}</strong>
-      </div>
-      <div style={row}>
-        <span>Session</span>
-        <code>{session.sessionId}</code>
-      </div>
-      <div style={row}>
-        <span>Events recorded</span>
-        <span>{status?.logged ?? 0}</span>
-      </div>
-      <div style={row}>
-        <span>Saved on the server</span>
-        <span>{status?.sent ?? 0}</span>
-      </div>
-      <div style={row}>
-        <span>Waiting to be sent</span>
-        <span>{status?.waiting ?? 0}</span>
-      </div>
+    <div className="testingStrip">
+      <span className="testLabel">Testing</span>
+      <span>
+        Session <code>{session.sessionId}</code>
+      </span>
+      <span>
+        <b>{status?.logged ?? 0}</b> events recorded
+      </span>
+      <span>
+        <b>{status?.sent ?? 0}</b> saved on the server
+      </span>
+      <span>
+        <b>{status?.waiting ?? 0}</b> waiting
+      </span>
       {status?.rejected > 0 && (
-        <div style={row}>
-          <span>Rejected by the server</span>
-          <span>{status.rejected}</span>
-        </div>
+        <span className="testProblem">{status.rejected} rejected</span>
       )}
       {status?.lastError && (
-        <p style={{ color: "#8a5a00", margin: "6px 0" }}>
+        <span className="testProblem">
           {status.lastError}
           {status.retryInMs > 0
             ? ` (next try in ${Math.ceil(status.retryInMs / 1000)} s)`
             : ""}
-        </p>
+        </span>
       )}
-      {status?.fatal && (
-        <p style={{ color: "#b00020", margin: "6px 0" }}>{status.fatal}</p>
-      )}
-
-      <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+      {status?.fatal && <span className="testProblem">{status.fatal}</span>}
+      <button
+        type="button"
+        onClick={() => log("marker", { target: "page", label: "test_button" })}
+      >
+        Send a test event
+      </button>
+      {session.conditions?.checkInMinutes > 0 && (
         <button
           type="button"
-          onClick={() =>
-            log("marker", { target: "page", label: "test_button" })
-          }
+          onClick={() => window.dispatchEvent(new Event(SHOW_CHECK_IN_NOW))}
         >
-          Send a test event
+          Show a check-in
         </button>
-        <button type="button" onClick={onEnd} disabled={ending}>
-          {ending ? "Ending…" : "End session"}
-        </button>
-      </div>
-    </section>
+      )}
+    </div>
   );
 }

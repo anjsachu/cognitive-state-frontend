@@ -1,97 +1,108 @@
 "use client";
 
 // components/study/StudyApp.js
-// The study page: the start form first, then the study screen:
-//   top:    logger status, camera and microphone switches
-//   left:   the lecture PDF
-//   right:  the notes, with the AI question box under them
+// The whole study on one page (/study):
+//
+//   home ──"Start study"──────► admin token ──► set up the session ──► workspace
+//        ──"Researcher tools"─► admin token ──► researcher tools
+//   "End session" in the workspace goes back home.
+//
+// The admin token is kept in memory only while the next dialog needs it,
+// and forgotten as soon as a session starts or a dialog closes.
 
+import { useCallback, useState } from "react";
 import { LoggerProvider, useLogger } from "./LoggerProvider.js";
-import SessionStartForm from "./SessionStartForm.js";
 import PageTracker from "./PageTracker.js";
+import StudyHeader from "./StudyHeader.js";
 import LoggerStatus from "./LoggerStatus.js";
-import MediaControls from "./MediaControls.js";
 import NotesEditor from "./NotesEditor.js";
 import AiChat from "./AiChat.js";
 import PdfPane from "./PdfPane.js";
+import CheckIns from "./CheckIns.js";
+import WorkspacePreview from "./WorkspacePreview.js";
+import HomeDialog from "./HomeDialog.js";
+import TokenDialog from "./TokenDialog.js";
+import SetupDialog from "./SetupDialog.js";
+import ToolsDialog from "./ToolsDialog.js";
+import { cx } from "./ui.js";
 
-const WORK_AREA_HEIGHT = "calc(100vh - 260px)";
+// The running session: lecture on the left, notes and AI on the right
+function Workspace({ session }) {
+  const hasPdf = Boolean(session.materialId && session.materialId !== "none");
+  const showAi = session.conditions?.aiBox !== false;
+  const showTestTools = session.ui?.testTools !== false;
+  const checkInMinutes = session.conditions?.checkInMinutes ?? 0; // older sessions: no check-ins
 
-function EndMessage({ result }) {
-  if (!result) return null;
   return (
-    <p
-      style={{
-        background: "#f3f3f3",
-        padding: 12,
-        borderRadius: 8,
-        maxWidth: 520,
-      }}
-    >
-      {result.allSent
-        ? "Session ended. All events were saved on the server."
-        : `Session ended. ${result.left} event(s) could not be sent yet. They are kept in this browser and will be sent the next time this page opens.`}
-    </p>
+    <main className="workspace">
+      <PageTracker />
+      <StudyHeader />
+      {showTestTools && <LoggerStatus />}
+      <div className={cx("workArea", !hasPdf && "notesOnly")}>
+        {hasPdf && (
+          <PdfPane
+            materialId={session.materialId}
+            title={session.materialTitle}
+          />
+        )}
+        <aside className={cx("writingColumn", !showAi && "noAi")}>
+          <NotesEditor />
+          {showAi && <AiChat />}
+        </aside>
+      </div>
+      {checkInMinutes > 0 && <CheckIns minutes={checkInMinutes} />}
+    </main>
   );
 }
 
 function StudyScreen() {
   const { ready, session, lastEnd } = useLogger();
+  const [step, setStep] = useState("home"); // home | token-start | setup | token-tools | tools
+  const [token, setToken] = useState(null);
 
-  if (!ready) return <p>Loading…</p>;
+  const goHome = useCallback(() => {
+    setToken(null);
+    setStep("home");
+  }, []);
 
-  if (!session) {
-    return (
-      <div style={{ display: "grid", gap: 16 }}>
-        <EndMessage result={lastEnd} />
-        <SessionStartForm />
-      </div>
-    );
-  }
-
-  const hasPdf = session.materialId && session.materialId !== "none";
+  if (!ready) return <p className="loading">Loading…</p>;
+  if (session) return <Workspace session={session} />;
 
   return (
-    <div style={{ display: "grid", gap: 16 }}>
-      <PageTracker />
-      <div
-        style={{
-          display: "flex",
-          gap: 16,
-          flexWrap: "wrap",
-          alignItems: "flex-start",
-        }}
-      >
-        <div style={{ flex: "0 1 520px" }}>
-          <LoggerStatus />
-        </div>
-        <MediaControls />
-      </div>
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: hasPdf
-            ? "minmax(0, 3fr) minmax(0, 2fr)"
-            : "minmax(0, 1fr)",
-          gap: 16,
-          height: WORK_AREA_HEIGHT,
-          minHeight: 520,
-        }}
-      >
-        {hasPdf && <PdfPane materialId={session.materialId} />}
-        <div
-          style={{
-            display: "grid",
-            gridTemplateRows: "minmax(0, 3fr) minmax(0, 2fr)",
-            gap: 16,
-            minHeight: 0,
+    <>
+      <WorkspacePreview />
+      {step === "home" && (
+        <HomeDialog
+          lastEnd={lastEnd}
+          onStart={() => setStep("token-start")}
+          onTools={() => setStep("token-tools")}
+        />
+      )}
+      {step === "token-start" && (
+        <TokenDialog
+          purpose="start"
+          onBack={goHome}
+          onUnlocked={(value) => {
+            setToken(value);
+            setStep("setup");
           }}
-        >
-          <NotesEditor height="100%" />
-          <AiChat height="100%" />
-        </div>
-      </div>
-    </div>
+        />
+      )}
+      {step === "setup" && (
+        <SetupDialog adminToken={token} onStarted={goHome} onBack={goHome} />
+      )}
+      {step === "token-tools" && (
+        <TokenDialog
+          purpose="tools"
+          onBack={goHome}
+          onUnlocked={(value) => {
+            setToken(value);
+            setStep("tools");
+          }}
+        />
+      )}
+      {step === "tools" && <ToolsDialog adminToken={token} onClose={goHome} />}
+    </>
   );
 }
 

@@ -37,7 +37,8 @@
   font-size: 20px;
   line-height: 1.2;
 }
-.checkInSkip {
+.checkInSkip,
+.checkInStop {
   border: 0;
   background: transparent;
   padding: 4px;
@@ -120,9 +121,33 @@
   color: var(--muted);
   font-size: 11px;
 }
-.checkIn > .button {
-  align-self: flex-end;
+.checkInActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.checkInActions .button {
   min-width: 96px;
+}
+.checkInStop {
+  font-size: 12px;
+  font-weight: 500;
+}
+.checkInConfirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid #ecd58f;
+  border-radius: 8px;
+  background: #fff8e4;
+  color: #614814;
+  font-size: 13px;
+}
+.checkInConfirm > div {
+  display: flex;
+  gap: 8px;
 }
 
 .stuckButton {

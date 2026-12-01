@@ -9,10 +9,12 @@
 // Recorded:
 //   probe_shown   the card appears          (probeId, page, label = timer | test)
 //   probe_answer  the card closes           (probeId, page, responseMs, state, effort,
-//                                             label = answered | skipped | timeout | session_end)
+//                                             label = answered | skipped | timeout | stopped | session_end)
 //   stuck         a press of "I'm stuck"    (page)
 // probe_shown and probe_answer share the same probeId. A probe_shown without an answer
 // means the page was reloaded while the card was open.
+// "Don't show again" (after a confirmation) stops the check-ins for the rest of the session,
+// also after a reload. It is recorded as a probe_answer with label "stopped".
 //
 // Timing: about every `minutes` (Researcher tools → Settings), 20 % earlier or later at random,
 // so participants can't predict it. If they are typing, the card waits for a 3-second pause
@@ -44,6 +46,7 @@ const MAX_WAIT_MS = 30000; // …but never longer than this
 const OPEN_FOR_MS = 60000; // a card nobody answers closes itself after a minute
 const TICK_MS = 1000;
 const dueKey = (sessionId) => `studylog:checkin:${sessionId}`;
+const stoppedKey = (sessionId) => `studylog:checkin-stopped:${sessionId}`;
 
 function newProbeId() {
   return (
@@ -67,6 +70,14 @@ function readDue(sessionId) {
   }
 }
 
+function readStopped(sessionId) {
+  try {
+    return sessionStorage.getItem(stoppedKey(sessionId)) === "1";
+  } catch {
+    return false;
+  }
+}
+
 function writeDue(sessionId, epochMs) {
   try {
     sessionStorage.setItem(dueKey(sessionId), String(epochMs));
@@ -80,19 +91,26 @@ export default function CheckIns({ minutes }) {
   const [probe, setProbe] = useState(null); // { probeId } while the card is open
   const [feeling, setFeeling] = useState(null);
   const [effort, setEffort] = useState(null);
+  const [confirmStop, setConfirmStop] = useState(false);
   const openRef = useRef(null); // { probeId, shownAt }, readable inside the timers
   const lastKeyAt = useRef(0);
   const ended = useRef(false);
+  const stopped = useRef(false); // "Don't show again" was confirmed
+  const keepButton = useRef(null);
+  const stopButton = useRef(null);
+  const askedToStop = useRef(false);
 
   const sessionId = session?.sessionId;
 
   const show = useCallback(
     (reason) => {
-      if (openRef.current || ended.current) return;
+      if (openRef.current || ended.current || stopped.current) return;
       const probeId = newProbeId();
       openRef.current = { probeId, shownAt: performance.now() };
       setFeeling(null);
       setEffort(null);
+      setConfirmStop(false);
+      askedToStop.current = false;
       setProbe({ probeId });
       log("probe_shown", withPage({ target: "page", probeId, label: reason }));
     },
@@ -115,15 +133,28 @@ export default function CheckIns({ minutes }) {
         }),
       );
       setProbe(null);
-      if (!ended.current) writeDue(sessionId, nextDue(minutes));
+      if (!ended.current && !stopped.current)
+        writeDue(sessionId, nextDue(minutes));
     },
     [log, sessionId, minutes],
   );
+
+  // "Don't show again", after the participant confirmed it
+  const stop = useCallback(() => {
+    stopped.current = true;
+    try {
+      sessionStorage.setItem(stoppedKey(sessionId), "1");
+    } catch {
+      // storage blocked: they stop for now, but would come back after a reload
+    }
+    close("stopped");
+  }, [sessionId, close]);
 
   // ----- the clock -----
   useEffect(() => {
     if (!sessionId) return;
     ended.current = false;
+    stopped.current = readStopped(sessionId);
     if (!readDue(sessionId)) writeDue(sessionId, nextDue(minutes));
 
     const onKey = () => {
@@ -132,7 +163,7 @@ export default function CheckIns({ minutes }) {
     const onTest = () => show("test");
 
     const tick = setInterval(() => {
-      if (openRef.current || ended.current) return;
+      if (openRef.current || ended.current || stopped.current) return;
       const due = readDue(sessionId);
       const now = Date.now();
       if (!due || now < due) return;
@@ -149,6 +180,7 @@ export default function CheckIns({ minutes }) {
       close("session_end");
       try {
         sessionStorage.removeItem(dueKey(sessionId));
+        sessionStorage.removeItem(stoppedKey(sessionId));
       } catch {
         // nothing to remove
       }
@@ -161,6 +193,17 @@ export default function CheckIns({ minutes }) {
       unregisterEnd();
     };
   }, [sessionId, minutes, show, close, registerBeforeEnd]);
+
+  // ----- "Don't show again" asks first: the keyboard moves to "Keep them" and back -----
+  useEffect(() => {
+    if (confirmStop) {
+      askedToStop.current = true;
+      keepButton.current?.focus();
+    } else if (askedToStop.current) {
+      askedToStop.current = false;
+      stopButton.current?.focus();
+    }
+  }, [confirmStop]);
 
   // ----- a card nobody answers closes itself -----
   useEffect(() => {
@@ -179,7 +222,9 @@ export default function CheckIns({ minutes }) {
       role="region"
       aria-labelledby={titleId}
       onKeyDown={(e) => {
-        if (e.key === "Escape") close("skipped");
+        if (e.key !== "Escape") return;
+        if (confirmStop) setConfirmStop(false);
+        else close("skipped");
       }}
     >
       <div className="checkInHead">
@@ -246,14 +291,51 @@ export default function CheckIns({ minutes }) {
         </div>
       </fieldset>
 
-      <button
-        type="button"
-        className="button primary small"
-        disabled={feeling === null || effort === null}
-        onClick={() => close("answered", { state: feeling, effort })}
-      >
-        Done
-      </button>
+      {confirmStop ? (
+        <div
+          className="checkInConfirm"
+          role="group"
+          aria-label="Stop the check-ins?"
+        >
+          <p>Stop the check-ins for the rest of this session?</p>
+          <div>
+            <button
+              type="button"
+              className="button secondary small"
+              onClick={stop}
+            >
+              Yes, stop
+            </button>
+            <button
+              type="button"
+              className="button ghost small"
+              ref={keepButton}
+              onClick={() => setConfirmStop(false)}
+            >
+              Keep them
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="checkInActions">
+          <button
+            type="button"
+            className="checkInStop"
+            ref={stopButton}
+            onClick={() => setConfirmStop(true)}
+          >
+            Don&apos;t show again
+          </button>
+          <button
+            type="button"
+            className="button primary small"
+            disabled={feeling === null || effort === null}
+            onClick={() => close("answered", { state: feeling, effort })}
+          >
+            Done
+          </button>
+        </div>
+      )}
     </section>
   );
 }

@@ -6,9 +6,10 @@
 // The text-only models use this to know which other signals were available at each moment.
 // A switch only works if the learner agreed to it on the start form.
 //
-// The camera and voice models can use the same streams: every change is announced as a
-// browser event "studylog:media" with detail { camera: MediaStream | null, mic: MediaStream | null }.
-// Their predictions come back through ModelStates.js; only the predictions are recorded.
+// The camera and voice models use the same streams: every change is announced as a browser
+// event "studylog:media" with detail { camera: MediaStream | null, mic: MediaStream | null }, which
+// NeuraConnection.js passes on to the NEURA backend. Their predictions come back through
+// ModelStates.js; only the predictions are recorded.
 //
 // The label of each modality event says what happened:
 //   start, camera_on, camera_off, camera_lost (unplugged or permission taken away),
@@ -22,7 +23,19 @@ import { Icon, cx } from "./ui.js";
 const NAMES = { camera: "camera", mic: "microphone" };
 const LABELS = { camera: "Camera", mic: "Microphone" };
 const ICONS = { camera: "camera", mic: "mic" };
-const ASK = { camera: { video: true }, mic: { audio: true } };
+// The camera as the dashboard asks for it (the face models were used with this picture size)
+const ASK = {
+  camera: {
+    video: {
+      width: { ideal: 1280 },
+      height: { ideal: 720 },
+      facingMode: "user",
+    },
+  },
+  mic: {
+    audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
+  },
+};
 export const MEDIA_EVENT = "studylog:media";
 
 export default function MediaControls() {

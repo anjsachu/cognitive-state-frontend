@@ -9,12 +9,16 @@
 // The conversation is kept in this browser tab, so a reload doesn't lose it.
 // The last few questions and answers go with each new question, so the AI can follow up
 // ("and the second one?"). Which AI answers is set up in lib/ai.js and .env.local.
+// Each question is also labelled by the AI (engaged, bored, confused, frustrated, emotion; see
+// lib/questionLabel.js): the labels go to the live state as "text" predictions (LiveState.js).
 
 import { useEffect, useRef, useState } from "react";
 import { useLogger } from "./LoggerProvider.js";
 import { attachTypingLogger } from "../../lib/client/typingLogger.js";
 import { getCurrentPage, withPage } from "../../lib/client/position.js";
+import { sendPrediction } from "./ModelStates.js";
 import { Icon, cx } from "./ui.js";
+import labelSpec from "../../lib/labels.json";
 
 const MAX_QUESTION_LENGTH = 2000;
 const HISTORY_MESSAGES = 6; // the last 3 questions and answers
@@ -38,6 +42,46 @@ function loadMessages(sessionId) {
 }
 
 const BUBBLE = { you: "student", ai: "ai", error: "error" };
+const STATES = Object.keys(labelSpec.states).filter(
+  (name) => labelSpec.states[name].fromLevel,
+);
+const LEVELS = labelSpec.levels.values; // the AI gives 0-3: very_low, low, high, very_high
+
+// Asks for the AI's labels of a question and passes them on as "text" predictions.
+// Runs alongside the answer; if it fails there is simply no label for this question.
+function labelForLiveState({ sessionId, question, previous, chatId }) {
+  fetch("/api/ai/label", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sessionId, question, previous }),
+  })
+    .then((res) => (res.ok ? res.json() : null))
+    .then((data) => {
+      if (!data?.ok || !data.labels) return;
+      for (const state of STATES) {
+        const level = data.labels[state];
+        if (Number.isInteger(level)) {
+          sendPrediction({
+            source: "text",
+            model: state,
+            label: LEVELS[level],
+            modelVersion: data.model,
+            chatId,
+          });
+        }
+      }
+      if (data.labels.emotion) {
+        sendPrediction({
+          source: "text",
+          model: "emotion",
+          label: data.labels.emotion,
+          modelVersion: data.model,
+          chatId,
+        });
+      }
+    })
+    .catch(() => {});
+}
 
 export default function AiChat() {
   const { session, log, registerBeforeEnd } = useLogger();
@@ -147,6 +191,14 @@ export default function AiChat() {
     const fields = withPage({ ...BASE, chatId, docLen: question.length });
     if (storeText) fields.text = question;
     log("ai_question", fields);
+    const previous =
+      [...messages].reverse().find((m) => m.role === "you")?.text ?? null;
+    labelForLiveState({
+      sessionId: session.sessionId,
+      question,
+      previous,
+      chatId,
+    });
 
     // Empty the box. The page changed it (not the learner), so tell the typing logger.
     box.value = "";

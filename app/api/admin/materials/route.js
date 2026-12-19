@@ -1,8 +1,13 @@
 // app/api/admin/materials/route.js
 // Researcher only (needs ADMIN_TOKEN).
 //
-//   GET  /api/admin/materials  → all materials, with the text found on each page
+//   GET  /api/admin/materials  → all materials, with the text found on each page and the knowledge test
 //   POST /api/admin/materials  → upload a PDF (multipart form: file, title, materialId, replace)
+//   PUT  /api/admin/materials  → save a lecture's knowledge test: { materialId, quiz: "the test as text" }
+//                                (an empty text removes the test; see lib/quiz.js for how it is written)
+//
+// A session keeps a copy of the test as it was when the session started, so changing a test
+// only affects sessions started afterwards.
 
 import { requireAdmin } from "../../../../lib/adminAuth.js";
 import {
@@ -12,7 +17,13 @@ import {
   isPdf,
   MAX_PDF_BYTES,
 } from "../../../../lib/materials.js";
-import { ok, fail, serverError } from "../../../../lib/http.js";
+import {
+  parseQuiz,
+  quizVersion,
+  MAX_TEXT_LENGTH,
+} from "../../../../lib/quiz.js";
+import { getDb, COLLECTIONS } from "../../../../lib/mongodb.js";
+import { readJson, ok, fail, serverError } from "../../../../lib/http.js";
 
 export async function GET(request) {
   const denied = requireAdmin(request);
@@ -74,5 +85,52 @@ export async function POST(request) {
     if (/Invalid PDF|password/i.test(err.message))
       return fail(400, `Could not read the PDF: ${err.message}`);
     return serverError(err, "POST /api/admin/materials");
+  }
+}
+
+export async function PUT(request) {
+  const denied = requireAdmin(request);
+  if (denied) return denied;
+
+  const body = await readJson(request);
+  const materialId = body?.materialId;
+  const source = typeof body?.quiz === "string" ? body.quiz.trim() : null;
+  if (!checkMaterialId(materialId)) return fail(400, "materialId is required");
+  if (source === null)
+    return fail(400, "quiz must be the test as text (empty to remove it)");
+  if (source.length > MAX_TEXT_LENGTH)
+    return fail(
+      400,
+      `The test is too long (at most ${MAX_TEXT_LENGTH} characters)`,
+    );
+
+  const { questions, errors } = parseQuiz(source);
+  if (errors.length > 0) return fail(400, errors);
+
+  const quiz = questions.length
+    ? {
+        version: quizVersion(questions),
+        source,
+        questions,
+        updatedAt: new Date(),
+      }
+    : null;
+
+  try {
+    const db = await getDb();
+    const result = await db
+      .collection(COLLECTIONS.materials)
+      .updateOne({ materialId }, { $set: { quiz } });
+    if (result.matchedCount === 0)
+      return fail(404, `There is no lecture "${materialId}"`);
+    return ok({
+      quiz: quiz && {
+        version: quiz.version,
+        count: questions.length,
+        updatedAt: quiz.updatedAt,
+      },
+    });
+  } catch (err) {
+    return serverError(err, "PUT /api/admin/materials");
   }
 }

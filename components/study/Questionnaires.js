@@ -5,6 +5,7 @@
 //   - "About you" at the start (step 2 of "Set up the session"): things that change how someone
 //     types, reads and looks, so a model can take them into account.
 //   - A few questions at the end, after "Yes, end session".
+// QuestionList also shows the knowledge test (KnowledgeTest.js).
 // Both are recorded as one "questionnaire" event (label background or end) with one field per
 // question (see lib/eventSchema.js). Skipping the end questions records label end_skipped.
 
@@ -143,7 +144,8 @@ export function firstMissing(questions, answers) {
   return questions.find((q) => answers[q.key] === undefined) ?? null;
 }
 
-// The questions, each as a row of choices. answers: { key: value }
+// The questions, each as a row of choices (stacked: one below the other, for longer answers;
+// an option with muted: true is shown quieter, e.g. "I don't know"). answers: { key: value }
 export function QuestionList({
   questions,
   answers,
@@ -165,13 +167,23 @@ export function QuestionList({
               <span className="questionNumber">{i + 1}</span>
               {q.text}
             </legend>
-            <div className={cx("choices", q.ends && "scaleChoices")}>
+            <div
+              className={cx(
+                "choices",
+                q.ends && "scaleChoices",
+                q.stacked && "stackedChoices",
+              )}
+            >
               {q.options.map((option) => {
                 const chosen = answers[q.key] === option.value;
                 return (
                   <label
                     key={String(option.value)}
-                    className={cx("choice", chosen && "selected")}
+                    className={cx(
+                      "choice",
+                      chosen && "selected",
+                      option.muted && "mutedChoice",
+                    )}
                   >
                     <input
                       type="radio"
@@ -207,9 +219,10 @@ function describeStep(q, option) {
   return String(option.value);
 }
 
-// After "Yes, end session": a few questions, then the session ends.
-// onFinish(answers) with the answers, or onFinish(null) when skipped; onBack returns to the lecture.
-export function EndQuestions({ onFinish, onBack }) {
+// After "Yes, end session": a few questions, then the session ends (or the knowledge test follows:
+// quizNext). onFinish(answers) with the answers, or onFinish(null) when skipped; onBack returns
+// to the lecture.
+export function EndQuestions({ onFinish, onBack, quizNext = false }) {
   const [answers, setAnswers] = useState({});
   const [missing, setMissing] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -243,7 +256,10 @@ export function EndQuestions({ onFinish, onBack }) {
         </div>
         <div className="startForm">
           <div className="introBlock">
-            <p>About the session you just did. This takes about a minute.</p>
+            <p>
+              About the session you just did. This takes about a minute.
+              {quizNext && " Then a short quiz, and the session ends."}
+            </p>
           </div>
           <QuestionList
             questions={END_QUESTIONS}
@@ -267,7 +283,13 @@ export function EndQuestions({ onFinish, onBack }) {
               onClick={finish}
               disabled={busy}
             >
-              {busy ? "Ending…" : "Finish and end session"}
+              {busy
+                ? quizNext
+                  ? "Saving…"
+                  : "Ending…"
+                : quizNext
+                  ? "Continue to the quiz"
+                  : "Finish and end session"}
             </button>
             <button
               type="button"
@@ -286,7 +308,7 @@ export function EndQuestions({ onFinish, onBack }) {
               }}
               disabled={busy}
             >
-              Skip and end
+              {quizNext ? "Skip to the quiz" : "Skip and end"}
             </button>
           </div>
         </div>

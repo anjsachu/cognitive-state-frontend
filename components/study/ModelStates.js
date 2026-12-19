@@ -9,27 +9,35 @@
 // as a browser event:
 //
 //   window.dispatchEvent(new CustomEvent("neura:prediction", { detail: {
-//     source: "camera",              // camera | voice | fusion
+//     source: "camera",              // camera | voice | fusion | text
 //     model: "alertness",            // alertness | engagement | boredom | confusion | frustration | emotion
 //     label: "drowsy",               // the predicted class (see lib/labels.json)
 //     probs: { alert: 0.1, low_vigilant: 0.08, drowsy: 0.82 },   // optional: every class
 //     confidence: 0.82,              // optional: taken from probs if left out
 //     modelVersion: "uta-rldd-2026-11",                          // optional
 //     latencyMs: 140,                // optional: how long the prediction took
+//     modelScore: 62.5,              // optional: the model's own score from 0 to 100 (the engagement
+//                                    //   model's states arrive as one: the expected level)
+//     chatId: "a1b2c3d4",            // optional: the AI question it belongs to (text labels)
 //   }}));
+//
+// Sources: camera and voice (the NEURA models, sent by NeuraConnection.js), fusion (their combination
+// from the backend) and text (the AI's labels of the learner's questions, sent by AiChat.js).
+// LiveState.js turns them into one live state and records it with source "live".
 //
 // One model with several outputs (like the engagement model) sends one event per output.
 // Each prediction is recorded as a model_state event (see lib/eventSchema.js). At most one per
 // second for each source and model is kept, so a fast model doesn't flood the data.
 // Camera predictions are only recorded if the participant agreed to the camera, voice
-// predictions only with the microphone agreement, fusion with either.
+// predictions only with the microphone agreement, fusion with either; text labels come with
+// the agreement to record how they work, which every session has.
 
 import { useEffect, useRef } from "react";
 import { useLogger } from "./LoggerProvider.js";
 import labelSpec from "../../lib/labels.json";
 
 export const PREDICTION_EVENT = "neura:prediction";
-export const SOURCES = ["camera", "voice", "fusion"];
+export const SOURCES = ["camera", "voice", "fusion", "text"];
 // The classes each model may predict, from lib/labels.json (the one shared list). The engagement
 // model may use DAiSEE's four levels or the three it was trained on (engagement: low / high /
 // very_high; the others: none / low / high): both are accepted, the analysis merges them.
@@ -46,6 +54,7 @@ const NEEDS_CONSENT = {
   camera: ["camera"],
   voice: ["mic"],
   fusion: ["camera", "mic"],
+  text: ["logging"],
 };
 
 function cleanName(value) {
@@ -108,6 +117,15 @@ export function cleanPrediction(detail) {
     detail.latencyMs >= 0
   ) {
     fields.responseMs = Math.round(detail.latencyMs);
+  }
+  if (typeof detail.chatId === "string" && /^[\w-]{1,40}$/.test(detail.chatId))
+    fields.chatId = detail.chatId;
+  if (
+    typeof detail.modelScore === "number" &&
+    detail.modelScore >= 0 &&
+    detail.modelScore <= 100
+  ) {
+    fields.modelScore = Math.round(detail.modelScore * 10) / 10;
   }
   return { fields };
 }

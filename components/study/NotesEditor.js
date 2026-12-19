@@ -7,11 +7,13 @@
 // - takes a snapshot of the whole text at the start, every 30 seconds and at the end
 //   (the text itself only with text consent)
 // - keeps the notes in this browser, so a page reload doesn't lose them
+// - lets the notes check read them (lib/client/notes.js, components/study/NotesCheck.js)
 
 import { useEffect, useRef } from "react";
 import { useLogger } from "./LoggerProvider.js";
 import { attachTypingLogger } from "../../lib/client/typingLogger.js";
 import { withPage } from "../../lib/client/position.js";
+import { setNotesReader } from "../../lib/client/notes.js";
 import { Icon } from "./ui.js";
 
 const SNAPSHOT_EVERY_MS = 30000;
@@ -59,6 +61,7 @@ export default function NotesEditor({ placeholder = "Take your notes here…" })
       storeText,
       onEdit: saveSoon,
     });
+    setNotesReader(() => typing.getText());
 
     // ----- snapshots -----
     const snapshot = (reason) => {
@@ -99,6 +102,7 @@ export default function NotesEditor({ placeholder = "Take your notes here…" })
       clearInterval(snapshotTimer);
       unregisterEnd();
       saveNow();
+      setNotesReader(null);
       typing.detach();
     };
   }, [session, log, registerBeforeEnd]);

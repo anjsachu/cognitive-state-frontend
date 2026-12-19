@@ -1,0 +1,13 @@
+{
+  "about": "How reading time is judged, used live in the app (components/study/Reading.js) and in reading.py and features.py. One place to change it, so the app and the analysis always agree.",
+  "wordsPerMinute": 250,
+  "readShare": 0.6,
+  "minSeenSeconds": 2,
+  "minStaySeconds": 3,
+  "explain": {
+    "wordsPerMinute": "normal reading speed: a section of 400 words takes about 1.6 minutes to read",
+    "readShare": "a section counts as read when it was on screen for at least this share of that time; less is skimmed",
+    "minSeenSeconds": "less time on screen than this counts as not seen (it only flashed by while scrolling)",
+    "minStaySeconds": "the middle of the screen must stay in a section this long before it becomes the current section"
+  }
+}

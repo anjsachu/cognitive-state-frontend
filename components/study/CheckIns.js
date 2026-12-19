@@ -1,15 +1,27 @@
 "use client";
 
 // components/study/CheckIns.js
-// Short check-ins during the session. Every few minutes a small card asks:
-//   1. how the participant feels right now: focused, confused, frustrated, bored or neutral
-//   2. how much mental effort they are putting in: 1 (very, very low) to 9 (very, very high)
-// These answers are the labels the models learn from.
+// Short check-ins during the session. Every few minutes a small card asks for the same states
+// the camera models estimate, so text, camera and voice share one set of labels:
+//   1. how sleepy they are: 1 (extremely alert) to 9 (extremely sleepy, fighting sleep), the
+//      Karolinska Sleepiness Scale, with each step worded as in the UTA-RLDD dataset the
+//      alertness model learned from (1-3 alert, 6-7 low vigilant, 8-9 drowsy). Pointing at a
+//      number, or picking it, shows its words under the scale.
+//   2. how engaged, bored, confused and frustrated they feel: very low, low, high or very high
+//      (0 to 3), the four states and levels of the engagement model (DAiSEE).
+//   3. which emotion they mostly feel: one of the 7 classes of the face and voice models
+//      (angry, disgust, fear, happy, sad, surprise, neutral).
+// These answers are the labels the models learn from. All names and words come from
+// lib/labels.json, the one list shared with the models and the analysis scripts.
 //
 // Recorded:
 //   probe_shown   the card appears          (probeId, page, label = timer | test)
-//   probe_answer  the card closes           (probeId, page, responseMs, state, effort,
-//                                             label = answered | skipped | timeout | stopped | session_end)
+//   probe_answer  the card closes           (probeId, page, responseMs, sleepiness, engagement,
+//                                             boredom, confusion, frustration, emotion,
+//                                             label = answered | skipped | timeout | stopped |
+//                                             interrupted | session_end)
+// interrupted: the participant pressed "End session" while the card was open.
+// Sessions recorded before this card have "state" (one feeling) and "effort" (1-9) instead.
 //   stuck         a press of "I'm stuck"    (page)
 // probe_shown and probe_answer share the same probeId. A probe_shown without an answer
 // means the page was reloaded while the card was open.
@@ -17,32 +29,49 @@
 // also after a reload. It is recorded as a probe_answer with label "stopped".
 //
 // Timing: about every `minutes` (Researcher tools → Settings), 20 % earlier or later at random,
-// so participants can't predict it. If they are typing, the card waits for a 3-second pause
-// (at most 30 seconds), so it doesn't cut a sentence. It never moves the keyboard focus
-// away from the notes. The next due time is kept in this browser tab, so a reload doesn't
-// restart the clock.
+// so participants can't predict it. If the study tab is hidden (another tab or app in front),
+// the card waits until they have been back on it for a minute, so the minutes before a card
+// show them working on the lecture and not the time they were away. If they are typing, the
+// card waits for a 3-second pause (at most 30 seconds), so it doesn't cut a sentence. It never
+// moves the keyboard focus away from the notes. The next due time is kept in this browser tab,
+// so a reload doesn't restart the clock.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLogger } from "./LoggerProvider.js";
 import { withPage } from "../../lib/client/position.js";
 import { cx } from "./ui.js";
+import labelSpec from "../../lib/labels.json";
 import "./checkins.css";
 
 // The testing strip's "Show a check-in" button sends this browser event
 export const SHOW_CHECK_IN_NOW = "studylog:show-check-in";
 
-const FEELINGS = [
-  { value: "focused", label: "Focused" },
-  { value: "confused", label: "Confused" },
-  { value: "frustrated", label: "Frustrated" },
-  { value: "bored", label: "Bored" },
-  { value: "neutral", label: "Neutral" },
-];
-const EFFORT_STEPS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+// The sleepiness scale: 1 to 9, each with the words UTA-RLDD used
+const SLEEPINESS_WORDS = Object.fromEntries(
+  Object.entries(labelSpec.sleepiness.steps).map(([n, words]) => [
+    Number(n),
+    words,
+  ]),
+);
+const SLEEPINESS_STEPS = Object.keys(SLEEPINESS_WORDS).map(Number);
+// The engagement model's four states, in the order the card shows them
+const STATES = ["engagement", "boredom", "confusion", "frustration"].map(
+  (key) => ({
+    key,
+    label: labelSpec.states[key].cardWord,
+  }),
+);
+const LEVELS = labelSpec.levels.cardWords; // recorded as 0, 1, 2, 3
+// The face and voice models' 7 emotions, as the card shows them
+const EMOTIONS = labelSpec.states.emotion.cardOrder.map((value) => ({
+  value,
+  label: labelSpec.states.emotion.cardWords[value],
+}));
 
 const JITTER = 0.2; // 20 % earlier or later at random
 const QUIET_MS = 3000; // wait for a typing pause this long…
 const MAX_WAIT_MS = 30000; // …but never longer than this
+const BACK_FOR_MS = 60000; // after coming back to the tab, wait this long before a card
 const OPEN_FOR_MS = 60000; // a card nobody answers closes itself after a minute
 const TICK_MS = 1000;
 const dueKey = (sessionId) => `studylog:checkin:${sessionId}`;
@@ -86,16 +115,21 @@ function writeDue(sessionId, epochMs) {
   }
 }
 
-export default function CheckIns({ minutes }) {
+// paused: no new card (e.g. while the end-of-session questions are open); an open card closes
+export default function CheckIns({ minutes, paused = false }) {
   const { session, log, registerBeforeEnd } = useLogger();
   const [probe, setProbe] = useState(null); // { probeId } while the card is open
-  const [feeling, setFeeling] = useState(null);
-  const [effort, setEffort] = useState(null);
+  const [sleepiness, setSleepiness] = useState(null);
+  const [peek, setPeek] = useState(null); // the sleepiness step pointed at, to show its words
+  const [levels, setLevels] = useState({}); // { engagement: 0-3, boredom: 0-3, ... }
+  const [emotion, setEmotion] = useState(null);
   const [confirmStop, setConfirmStop] = useState(false);
   const openRef = useRef(null); // { probeId, shownAt }, readable inside the timers
   const lastKeyAt = useRef(0);
+  const backAt = useRef(0); // when the tab last became visible again (0 = never hidden)
   const ended = useRef(false);
   const stopped = useRef(false); // "Don't show again" was confirmed
+  const pausedRef = useRef(paused);
   const keepButton = useRef(null);
   const stopButton = useRef(null);
   const askedToStop = useRef(false);
@@ -104,11 +138,19 @@ export default function CheckIns({ minutes }) {
 
   const show = useCallback(
     (reason) => {
-      if (openRef.current || ended.current || stopped.current) return;
+      if (
+        openRef.current ||
+        ended.current ||
+        stopped.current ||
+        pausedRef.current
+      )
+        return;
       const probeId = newProbeId();
       openRef.current = { probeId, shownAt: performance.now() };
-      setFeeling(null);
-      setEffort(null);
+      setSleepiness(null);
+      setPeek(null);
+      setLevels({});
+      setEmotion(null);
       setConfirmStop(false);
       askedToStop.current = false;
       setProbe({ probeId });
@@ -160,20 +202,32 @@ export default function CheckIns({ minutes }) {
     const onKey = () => {
       lastKeyAt.current = Date.now();
     };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") backAt.current = Date.now();
+    };
     const onTest = () => show("test");
 
     const tick = setInterval(() => {
-      if (openRef.current || ended.current || stopped.current) return;
+      if (
+        openRef.current ||
+        ended.current ||
+        stopped.current ||
+        pausedRef.current
+      )
+        return;
       const due = readDue(sessionId);
+      if (!due) return;
+      if (document.visibilityState !== "visible") return; // wait until they are back on this tab…
       const now = Date.now();
-      if (!due || now < due) return;
-      if (document.visibilityState !== "visible") return; // wait until they are back on this tab
+      const readyAt = Math.max(due, backAt.current + BACK_FOR_MS); // …and have been back for a minute
+      if (now < readyAt) return;
       const typing = now - lastKeyAt.current < QUIET_MS;
-      if (typing && now - due < MAX_WAIT_MS) return; // let them finish the sentence
+      if (typing && now - readyAt < MAX_WAIT_MS) return; // let them finish the sentence
       show("timer");
     }, TICK_MS);
 
     window.addEventListener("keydown", onKey, true);
+    document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener(SHOW_CHECK_IN_NOW, onTest);
     const unregisterEnd = registerBeforeEnd(() => {
       ended.current = true;
@@ -189,10 +243,17 @@ export default function CheckIns({ minutes }) {
     return () => {
       clearInterval(tick);
       window.removeEventListener("keydown", onKey, true);
+      document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener(SHOW_CHECK_IN_NOW, onTest);
       unregisterEnd();
     };
   }, [sessionId, minutes, show, close, registerBeforeEnd]);
+
+  // ----- paused (the participant is ending the session): an open card closes -----
+  useEffect(() => {
+    pausedRef.current = paused;
+    if (paused) close("interrupted");
+  }, [paused, close]);
 
   // ----- "Don't show again" asks first: the keyboard moves to "Keep them" and back -----
   useEffect(() => {
@@ -215,6 +276,7 @@ export default function CheckIns({ minutes }) {
   if (!probe) return null;
 
   const titleId = `check-in-${probe.probeId}`;
+  const shownStep = peek ?? sleepiness;
 
   return (
     <section
@@ -239,55 +301,110 @@ export default function CheckIns({ minutes }) {
       </div>
 
       <fieldset>
-        <legend>Right now I feel…</legend>
-        <div className="checkInFeelings">
-          {FEELINGS.map((f) => (
-            <label
-              key={f.value}
-              className={cx("checkInChip", feeling === f.value && "selected")}
-            >
-              <input
-                type="radio"
-                name={`feeling-${probe.probeId}`}
-                value={f.value}
-                checked={feeling === f.value}
-                onChange={() => setFeeling(f.value)}
-              />
-              {f.label}
-            </label>
-          ))}
-        </div>
-      </fieldset>
-
-      <fieldset>
-        <legend>How much mental effort are you putting in right now?</legend>
+        <legend>How sleepy are you right now?</legend>
         <div className="checkInScale">
-          {EFFORT_STEPS.map((n) => (
+          {SLEEPINESS_STEPS.map((n) => (
             <label
               key={n}
-              className={cx("checkInStep", effort === n && "selected")}
+              className={cx("checkInStep", sleepiness === n && "selected")}
+              onMouseEnter={() => setPeek(n)}
+              onMouseLeave={() => setPeek(null)}
+              onFocus={() => setPeek(n)}
+              onBlur={() => setPeek(null)}
             >
               <input
                 type="radio"
-                name={`effort-${probe.probeId}`}
+                name={`sleepiness-${probe.probeId}`}
                 value={n}
-                checked={effort === n}
-                onChange={() => setEffort(n)}
-                aria-label={
-                  n === 1
-                    ? "1, very, very low"
-                    : n === 9
-                      ? "9, very, very high"
-                      : String(n)
-                }
+                checked={sleepiness === n}
+                onChange={() => setSleepiness(n)}
+                aria-label={`${n}, ${SLEEPINESS_WORDS[n].toLowerCase()}`}
               />
               {n}
             </label>
           ))}
         </div>
         <div className="checkInEnds" aria-hidden="true">
-          <span>Very, very low</span>
-          <span>Very, very high</span>
+          <span>Extremely alert</span>
+          <span>Extremely sleepy</span>
+        </div>
+        <p
+          className={cx("checkInMeaning", shownStep === null && "empty")}
+          aria-hidden="true"
+        >
+          {shownStep === null ? (
+            "Point at or pick a number to see what it means."
+          ) : (
+            <>
+              <b>{shownStep}</b> {SLEEPINESS_WORDS[shownStep]}
+            </>
+          )}
+        </p>
+      </fieldset>
+
+      <div className="checkInStates">
+        <p className="checkInStatesTitle" id={`${titleId}-states`}>
+          Right now I feel…
+        </p>
+        <div className="checkInLevels" aria-hidden="true">
+          <span />
+          {LEVELS.map((level) => (
+            <span key={level}>{level}</span>
+          ))}
+        </div>
+        {STATES.map((state) => (
+          <div
+            key={state.key}
+            className="checkInRow"
+            role="radiogroup"
+            aria-label={state.label}
+          >
+            <span className="checkInRowLabel">{state.label}</span>
+            {LEVELS.map((level, value) => (
+              <label
+                key={level}
+                className={cx(
+                  "checkInStep",
+                  levels[state.key] === value && "selected",
+                )}
+              >
+                <input
+                  type="radio"
+                  name={`${state.key}-${probe.probeId}`}
+                  value={value}
+                  checked={levels[state.key] === value}
+                  onChange={() =>
+                    setLevels((now) => ({ ...now, [state.key]: value }))
+                  }
+                  aria-label={`${state.label}: ${level.toLowerCase()}`}
+                />
+              </label>
+            ))}
+          </div>
+        ))}
+      </div>
+
+      <fieldset>
+        <legend>Which feeling fits best right now?</legend>
+        <div className="checkInEmotions">
+          {EMOTIONS.map((item) => (
+            <label
+              key={item.value}
+              className={cx(
+                "checkInChip",
+                emotion === item.value && "selected",
+              )}
+            >
+              <input
+                type="radio"
+                name={`emotion-${probe.probeId}`}
+                value={item.value}
+                checked={emotion === item.value}
+                onChange={() => setEmotion(item.value)}
+              />
+              {item.label}
+            </label>
+          ))}
         </div>
       </fieldset>
 
@@ -329,8 +446,14 @@ export default function CheckIns({ minutes }) {
           <button
             type="button"
             className="button primary small"
-            disabled={feeling === null || effort === null}
-            onClick={() => close("answered", { state: feeling, effort })}
+            disabled={
+              sleepiness === null ||
+              STATES.some((state) => levels[state.key] === undefined) ||
+              emotion === null
+            }
+            onClick={() =>
+              close("answered", { sleepiness, ...levels, emotion })
+            }
           >
             Done
           </button>
@@ -340,9 +463,10 @@ export default function CheckIns({ minutes }) {
   );
 }
 
-// "I'm stuck" in the top bar: notes the moment (and the PDF page), nothing else happens
+// "I'm stuck" in the top bar: notes the moment (and the PDF page); with micro-lessons on, a
+// short lesson about the part on screen follows (components/study/Lessons.js)
 export function StuckButton() {
-  const { log } = useLogger();
+  const { log, session } = useLogger();
   const [noted, setNoted] = useState(false);
 
   useEffect(() => {
@@ -356,7 +480,11 @@ export function StuckButton() {
       <button
         type="button"
         className={cx("pill", "stuckButton", noted && "on")}
-        title="Press whenever you feel stuck or lost. It only notes the moment."
+        title={
+          session?.conditions?.lessons
+            ? "Press whenever you feel stuck or lost. A short explanation of the part you're reading may appear."
+            : "Press whenever you feel stuck or lost. It only notes the moment."
+        }
         onClick={() => {
           log("stuck", withPage({ target: "page", label: "button" }));
           setNoted(true);

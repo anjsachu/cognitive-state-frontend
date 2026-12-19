@@ -1,8 +1,9 @@
 // app/api/admin/settings/route.js
 // Researcher only (needs ADMIN_TOKEN).
 //
-//   GET /api/admin/settings   → { settings }
-//   PUT /api/admin/settings   body: any of { showAiBox, showTestTools } → { settings }
+//   GET /api/admin/settings   → { settings, ai: { connected, model } }
+//   PUT /api/admin/settings   body: any of { showAiBox, showTestTools, checkInMinutes, showStuckButton }
+//                             → { settings }
 
 import { requireAdmin } from "../../../../lib/adminAuth.js";
 import {
@@ -10,6 +11,7 @@ import {
   checkSettings,
   saveSettings,
 } from "../../../../lib/settings.js";
+import { aiStatus } from "../../../../lib/ai.js";
 import { readJson, ok, fail, serverError } from "../../../../lib/http.js";
 
 export async function GET(request) {
@@ -17,7 +19,7 @@ export async function GET(request) {
   if (denied) return denied;
 
   try {
-    return ok({ settings: await getSettings() });
+    return ok({ settings: await getSettings(), ai: aiStatus() });
   } catch (err) {
     return serverError(err, "GET /api/admin/settings");
   }

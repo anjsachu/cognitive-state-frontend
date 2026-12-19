@@ -5,6 +5,7 @@
 //   GET /api/admin/export?what=events                   all events of all sessions
 //   GET /api/admin/export?what=events&sessionId=...     the events of one session
 //   GET /api/admin/export?what=pages                    the text of every lecture page
+//   GET /api/admin/export?what=sections                 the sections of each session's content map
 //
 // Add &text=no to leave out the notes, AI question and answer texts
 // (e.g. before sharing the data with someone else).
@@ -18,6 +19,8 @@ import {
   eventRows,
   PAGE_COLUMNS,
   pageRows,
+  SECTION_COLUMNS,
+  sectionRows,
 } from "../../../../lib/exportData.js";
 import { fail, serverError } from "../../../../lib/http.js";
 
@@ -54,7 +57,17 @@ export async function GET(request) {
     if (what === "pages") {
       return csvResponse(`pages-${today()}.csv`, PAGE_COLUMNS, pageRows());
     }
-    return fail(400, "Add ?what=sessions, ?what=events or ?what=pages");
+    if (what === "sections") {
+      return csvResponse(
+        `sections-${today()}.csv`,
+        SECTION_COLUMNS,
+        sectionRows(),
+      );
+    }
+    return fail(
+      400,
+      "Add ?what=sessions, ?what=events, ?what=pages or ?what=sections",
+    );
   } catch (err) {
     return serverError(err, "GET /api/admin/export");
   }

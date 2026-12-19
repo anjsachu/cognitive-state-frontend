@@ -1,0 +1,163 @@
+{
+    "about": "The one list of states and classes for NEURA: the check-in card, the camera and voice models, the AI labels on questions and the analysis scripts all use these names. Change a name here only, never in the code. The Hugging Face backend should use the same names (or copy this file).",
+    "version": "neura-labels-1",
+    "levels": {
+        "about": "DAiSEE's four levels, as the card asks them and as they are stored (0 to 3)",
+        "values": [
+            "very_low",
+            "low",
+            "high",
+            "very_high"
+        ],
+        "cardWords": [
+            "Very low",
+            "Low",
+            "High",
+            "Very high"
+        ]
+    },
+    "states": {
+        "alertness": {
+            "about": "The alertness model (UTA-RLDD). Asked on the card as sleepiness 1-9 (the Karolinska Sleepiness Scale).",
+            "classes": [
+                "alert",
+                "low_vigilant",
+                "drowsy"
+            ]
+        },
+        "engagement": {
+            "about": "The engagement model (DAiSEE), trained on four levels merged into three",
+            "cardWord": "Engaged",
+            "classes": [
+                "low",
+                "high",
+                "very_high"
+            ],
+            "fromLevel": {
+                "very_low": "low",
+                "low": "low",
+                "high": "high",
+                "very_high": "very_high"
+            }
+        },
+        "boredom": {
+            "about": "The engagement model (DAiSEE), trained on four levels merged into three",
+            "cardWord": "Bored",
+            "classes": [
+                "none",
+                "low",
+                "high"
+            ],
+            "fromLevel": {
+                "very_low": "none",
+                "low": "low",
+                "high": "high",
+                "very_high": "high"
+            }
+        },
+        "confusion": {
+            "about": "The engagement model (DAiSEE), trained on four levels merged into three",
+            "cardWord": "Confused",
+            "classes": [
+                "none",
+                "low",
+                "high"
+            ],
+            "fromLevel": {
+                "very_low": "none",
+                "low": "low",
+                "high": "high",
+                "very_high": "high"
+            }
+        },
+        "frustration": {
+            "about": "The engagement model (DAiSEE), trained on four levels merged into three",
+            "cardWord": "Frustrated",
+            "classes": [
+                "none",
+                "low",
+                "high"
+            ],
+            "fromLevel": {
+                "very_low": "none",
+                "low": "low",
+                "high": "high",
+                "very_high": "high"
+            }
+        },
+        "emotion": {
+            "about": "The face and voice models' 7 emotions, in the models' output order. cardOrder is the order the card shows them.",
+            "classes": [
+                "angry",
+                "disgust",
+                "fear",
+                "happy",
+                "sad",
+                "surprise",
+                "neutral"
+            ],
+            "cardOrder": [
+                "neutral",
+                "happy",
+                "surprise",
+                "sad",
+                "angry",
+                "fear",
+                "disgust"
+            ],
+            "cardWords": {
+                "angry": "Angry",
+                "disgust": "Disgusted",
+                "fear": "Afraid",
+                "happy": "Happy",
+                "sad": "Sad",
+                "surprise": "Surprised",
+                "neutral": "Neutral"
+            }
+        }
+    },
+    "sleepiness": {
+        "about": "The Karolinska Sleepiness Scale, worded as in the UTA-RLDD dataset (Table 1 of Ghoddoosian et al., 2019), and how each step maps to the alertness model's classes. 4-5 belong to no class: UTA-RLDD left them out on purpose.",
+        "steps": {
+            "1": "Extremely alert",
+            "2": "Very alert",
+            "3": "Alert",
+            "4": "Rather alert",
+            "5": "Neither alert nor sleepy",
+            "6": "Some signs of sleepiness",
+            "7": "Sleepy, no difficulty remaining awake",
+            "8": "Sleepy, some effort to keep alert",
+            "9": "Extremely sleepy, fighting sleep"
+        },
+        "toAlertness": {
+            "1": "alert",
+            "2": "alert",
+            "3": "alert",
+            "4": "between",
+            "5": "between",
+            "6": "low_vigilant",
+            "7": "low_vigilant",
+            "8": "drowsy",
+            "9": "drowsy"
+        }
+    },
+    "aliases": {
+        "about": "Other names models often use for the same class. A model's output is converted with these before it is recorded.",
+        "names": {
+            "anger": "angry",
+            "disgusted": "disgust",
+            "fearful": "fear",
+            "afraid": "fear",
+            "happiness": "happy",
+            "sadness": "sad",
+            "surprised": "surprise",
+            "low_vigilance": "low_vigilant",
+            "lowvigilant": "low_vigilant",
+            "vigilant": "alert",
+            "0": "very_low",
+            "1": "low",
+            "2": "high",
+            "3": "very_high"
+        }
+    }
+}

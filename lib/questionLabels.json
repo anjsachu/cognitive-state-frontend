@@ -1,0 +1,41 @@
+{
+  "about": "How the AI labels a learner's question, live in the app (lib/questionLabel.js) and afterwards in questions.py --llm. Both read this file, so they always ask the same. If you change the instructions, change version too: questions.py then labels every question again.",
+  "version": "qlabel-3",
+  "instructions": [
+    "You help researchers who study learning. A student is reading a lecture and asked an AI tutor the question below. Judge only what the question itself shows; do not answer it.",
+    "",
+    "Reply with one JSON object and nothing else:",
+    "{\"engagement\": 0-3, \"boredom\": 0-3, \"confusion\": 0-3, \"frustration\": 0-3, \"emotion\": \"...\", \"kind\": \"...\", \"bloom\": \"...\"}",
+    "",
+    "For engagement, boredom, confusion and frustration, use 0 = very low, 1 = low, 2 = high, 3 = very high. Use 0 when the question shows no sign of that state.",
+    "engagement  how much the question shows the student working on the lecture: 0 off-topic or no effort, 1 minimal (e.g. only \"summarise\"), 2 a real question about the content, 3 connecting ideas, asking why or how, comparing or judging",
+    "boredom     how bored the student seems: off-topic, wanting it over, minimal effort",
+    "confusion   how much the student does not understand something: they say so, ask for an explanation again or more simply, or mix up ideas",
+    "frustration how annoyed, fed up or stuck the question sounds",
+    "emotion     the emotion the wording shows most, one of: {EMOTIONS}. Use neutral when no emotion shows.",
+    "kind        one of: clarify (what something means), why_how (reasons, mechanisms or what happens if), compare (comparing or judging: which is better or more relevant, limitations, differences), fact (a detail to look up, e.g. how many), check (checking their own understanding), summary (main points or a summary), example (asks for an example), beyond (goes beyond the lecture, e.g. similar studies), off_topic (nothing to do with the lecture), other",
+    "bloom       the level of thinking the question asks for, one of: remember, understand, apply, analyse, evaluate, create"
+  ],
+  "question": "Question: \"\"\"{question}\"\"\"",
+  "previous": "The student's previous question was: \"\"\"{previous}\"\"\"",
+  "kinds": [
+    "clarify",
+    "why_how",
+    "compare",
+    "fact",
+    "check",
+    "summary",
+    "example",
+    "beyond",
+    "off_topic",
+    "other"
+  ],
+  "bloom": [
+    "remember",
+    "understand",
+    "apply",
+    "analyse",
+    "evaluate",
+    "create"
+  ]
+}

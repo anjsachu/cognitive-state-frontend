@@ -1,0 +1,105 @@
+/* components/study/knowledgetest.css
+   The knowledge test: the participant's quiz (KnowledgeTest.js) and the test editor in
+   Researcher tools → Lectures (tools/LecturesTab.js).
+   The colours (--teal, --muted, …) come from .root in study.css. */
+
+/* ----- the participant's quiz ----- */
+
+/* the lecture must not show through while the quiz is open */
+.quizBackdrop {
+  background: #e6ecea;
+  backdrop-filter: none;
+}
+.quizDialog {
+  width: min(760px, 100%);
+}
+
+/* answers one below the other (QuestionList with stacked questions) */
+.stackedChoices {
+  flex-direction: column;
+  align-items: stretch;
+  max-width: 600px;
+}
+.stackedChoices .choice {
+  justify-content: flex-start;
+  min-height: 38px;
+  padding: 8px 13px;
+  text-align: left;
+  font-weight: 500;
+  line-height: 1.35;
+}
+.stackedChoices .choice.mutedChoice:not(.selected) {
+  border-style: dashed;
+  color: var(--muted);
+}
+.skipConfirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* ----- the editor in Researcher tools ----- */
+
+.quizToggle {
+  grid-column: 2 / -1;
+  justify-self: start;
+}
+.quizEditor {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 6px;
+  background: #f6f8f7;
+  font-size: 13px;
+}
+.quizEditor p {
+  color: var(--muted);
+}
+.quizEditor code {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: #e6ecea;
+  font-size: 12px;
+}
+.root .quizEditor textarea {
+  width: 100%;
+  min-height: 300px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.quizStatus {
+  font-weight: 600;
+}
+.quizStatus.good {
+  color: #267055;
+}
+.quizErrors {
+  margin: 0;
+  padding-left: 18px;
+  color: #a5402b;
+}
+.quizErrors li + li {
+  margin-top: 2px;
+}
+.quizMeta {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+@media (max-width: 600px) {
+  .skipConfirm {
+    margin-left: 0;
+  }
+}

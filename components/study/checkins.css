@@ -17,6 +17,8 @@
   background: #fff;
   box-shadow: 0 18px 48px rgba(15, 41, 37, 0.22);
   animation: checkInAppear 0.22s ease-out;
+  max-height: calc(100vh - 44px);
+  overflow-y: auto;
 }
 
 @keyframes checkInAppear {
@@ -53,17 +55,11 @@
   margin-bottom: 8px;
 }
 
-.checkInFeelings {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
 .checkInScale {
   display: grid;
   grid-template-columns: repeat(9, 1fr);
   gap: 4px;
 }
-.checkInChip,
 .checkInStep {
   position: relative;
   border: 1px solid #cdd7d4;
@@ -72,26 +68,15 @@
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-}
-.checkInChip {
-  display: inline-flex;
-  align-items: center;
-  min-height: 34px;
-  padding: 6px 12px;
-  border-radius: 18px;
-}
-.checkInStep {
   display: grid;
   place-items: center;
   height: 34px;
   border-radius: 7px;
   font-variant-numeric: tabular-nums;
 }
-.checkInChip:hover,
 .checkInStep:hover {
   border-color: #92b8ae;
 }
-.checkInChip.selected,
 .checkInStep.selected {
   background: var(--teal);
   border-color: var(--teal);
@@ -109,17 +94,104 @@
   opacity: 0;
   cursor: pointer;
 }
-.checkInChip:has(input:focus-visible),
 .checkInStep:has(input:focus-visible) {
   outline: 3px solid #6bbcb3;
   outline-offset: 2px;
 }
+/* engaged, bored, confused, frustrated: one row each, four levels */
+.checkInStates {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.checkInStatesTitle {
+  color: #2a3b3a;
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 2px;
+}
+.checkInLevels,
+.checkInRow {
+  display: grid;
+  grid-template-columns: 84px repeat(4, 1fr);
+  gap: 4px;
+  align-items: center;
+}
+.checkInLevels span {
+  color: var(--muted);
+  font-size: 11px;
+  text-align: center;
+}
+.checkInRowLabel {
+  color: #40514d;
+  font-size: 13px;
+  font-weight: 600;
+}
+.checkInRow .checkInStep {
+  height: 30px;
+}
+/* the 7 emotions: one chip each */
+.checkInEmotions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.checkInChip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 4px 11px;
+  border: 1px solid #cdd7d4;
+  border-radius: 16px;
+  background: #fff;
+  color: #40514d;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.checkInChip:hover {
+  border-color: #92b8ae;
+}
+.checkInChip.selected {
+  background: var(--teal);
+  border-color: var(--teal);
+  color: #fff;
+}
+.checkInChip:has(input:focus-visible) {
+  outline: 3px solid #6bbcb3;
+  outline-offset: 2px;
+}
+
 .checkInEnds {
   display: flex;
   justify-content: space-between;
   margin-top: 5px;
   color: var(--muted);
   font-size: 11px;
+}
+/* the words of the sleepiness step pointed at or picked */
+.checkInMeaning {
+  min-height: 34px;
+  margin-top: 6px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  background: #eef5f3;
+  color: #2a3b3a;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.checkInMeaning b {
+  display: inline-block;
+  min-width: 14px;
+  margin-right: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.checkInMeaning.empty {
+  background: transparent;
+  color: var(--muted);
+  padding-left: 0;
+  padding-right: 0;
 }
 .checkInActions {
   display: flex;

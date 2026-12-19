@@ -4,8 +4,11 @@
 // Camera and microphone switches in the top bar. Records only WHEN each one is on or off
 // (a "modality" event with camera: true/false and mic: true/false), never any picture or sound.
 // The text-only models use this to know which other signals were available at each moment.
-// Later, the camera and voice models can use these streams; for now nothing leaves the browser.
 // A switch only works if the learner agreed to it on the start form.
+//
+// The camera and voice models can use the same streams: every change is announced as a
+// browser event "studylog:media" with detail { camera: MediaStream | null, mic: MediaStream | null }.
+// Their predictions come back through ModelStates.js; only the predictions are recorded.
 //
 // The label of each modality event says what happened:
 //   start, camera_on, camera_off, camera_lost (unplugged or permission taken away),
@@ -20,6 +23,7 @@ const NAMES = { camera: "camera", mic: "microphone" };
 const LABELS = { camera: "Camera", mic: "Microphone" };
 const ICONS = { camera: "camera", mic: "mic" };
 const ASK = { camera: { video: true }, mic: { audio: true } };
+export const MEDIA_EVENT = "studylog:media";
 
 export default function MediaControls() {
   const { session, log, registerBeforeEnd } = useLogger();
@@ -47,13 +51,23 @@ export default function MediaControls() {
     [log],
   );
 
+  // Tells the camera and voice models which streams are running now
+  const announce = useCallback(() => {
+    window.dispatchEvent(
+      new CustomEvent(MEDIA_EVENT, {
+        detail: { camera: streams.current.camera, mic: streams.current.mic },
+      }),
+    );
+  }, []);
+
   const setState = useCallback(
     (kind, value, label) => {
       stateRef.current = { ...stateRef.current, [kind]: value };
       setOn(stateRef.current);
       logState(label);
+      announce();
     },
-    [logState],
+    [logState, announce],
   );
 
   // Stops one stream. Returns true if it was running.
@@ -80,16 +94,20 @@ export default function MediaControls() {
       const cameraWasOn = stopStream("camera");
       const micWasOn = stopStream("mic");
       stateRef.current = { camera: false, mic: false };
-      if (cameraWasOn || micWasOn) logState("session_end");
+      if (cameraWasOn || micWasOn) {
+        logState("session_end");
+        announce();
+      }
     });
 
     return () => {
       alive.current = false;
       unregisterEnd();
-      stopStream("camera");
-      stopStream("mic");
+      const cameraWasOn = stopStream("camera");
+      const micWasOn = stopStream("mic");
+      if (cameraWasOn || micWasOn) announce();
     };
-  }, [session, logState, registerBeforeEnd, stopStream]);
+  }, [session, logState, registerBeforeEnd, stopStream, announce]);
 
   // Show the camera picture (only on this screen)
   useEffect(() => {
@@ -154,7 +172,7 @@ export default function MediaControls() {
           aria-label={`${on[kind] ? "Turn off" : "Turn on"} ${NAMES[kind]}`}
           title={
             allowed[kind]
-              ? "Only on and off is recorded. No picture or sound is saved."
+              ? "No picture or sound is saved. Only on and off, and the models' estimates (e.g. alert or drowsy), are recorded."
               : `You did not agree to ${NAMES[kind]} use at the start, so it stays off.`
           }
           disabled={!allowed[kind] || busy !== null}

@@ -3,6 +3,9 @@
 // components/study/PdfViewer.js
 // Shows the lecture PDF and records how the learner reads it:
 // - which page is on screen (pdf_page), each time it changes
+// - what is on screen (view): the top and bottom of the screen as page and position on that page
+//   (0 = top, 1 = bottom), each time it changes, at most once per second, only while the study
+//   tab is visible. With the content map this tells which sections were on screen (Reading.js).
 // - scrolling (scroll), at most once per second
 // - zooming in and out (pdf_zoom)
 // - selecting and copying text from the PDF (selection, copy)
@@ -34,6 +37,18 @@ const PAGE_GAP = 24; // px between pages
 const DRAW_AROUND = 2; // draw this many pages above and below the current one
 const PADDING = 28; // same as .pdfScroll in study.css
 const BASE = { target: "pdf" };
+const round3 = (n) => Math.round(n * 1000) / 1000;
+
+// Has the part of the lecture on screen changed (more than a tiny scroll)?
+function viewChanged(a, b) {
+  if (!a || !b) return a !== b;
+  return (
+    a.fromPage !== b.fromPage ||
+    a.toPage !== b.toPage ||
+    Math.abs(a.fromY - b.fromY) > 0.005 ||
+    Math.abs(a.toY - b.toY) > 0.005
+  );
+}
 
 export default function PdfViewer({ materialId, title }) {
   const { log } = useLogger();
@@ -42,6 +57,7 @@ export default function PdfViewer({ materialId, title }) {
   const lastLoggedPage = useRef(null);
   const scrollState = useRef({ moved: false, frac: 0 });
   const fracBeforeZoom = useRef(null);
+  const lastView = useRef(null);
 
   const [pageCount, setPageCount] = useState(0);
   const [aspect, setAspect] = useState(1.414); // page height / width, from page 1
@@ -74,6 +90,36 @@ export default function PdfViewer({ materialId, title }) {
     return found;
   }, []);
 
+  // ----- what is on screen: the top and bottom of the viewer as page and position on the page -----
+  const findView = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el || pageRefs.current.size === 0) return null;
+    const top = el.getBoundingClientRect().top + el.clientTop;
+    const bottom = top + el.clientHeight;
+    const pages = [...pageRefs.current.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .map(([number, node]) => ({ number, box: node.getBoundingClientRect() }));
+    const at = (y) => {
+      for (const { number, box } of pages) {
+        if (y < box.top) return { page: number, y: 0 }; // in the gap above this page
+        if (y <= box.bottom)
+          return {
+            page: number,
+            y: box.height > 0 ? (y - box.top) / box.height : 0,
+          };
+      }
+      return { page: pages.at(-1).number, y: 1 };
+    };
+    const from = at(top);
+    const to = at(bottom);
+    return {
+      fromPage: from.page,
+      fromY: round3(from.y),
+      toPage: to.page,
+      toY: round3(to.y),
+    };
+  }, []);
+
   const reportPage = useCallback(
     (number) => {
       setPage(number);
@@ -98,6 +144,14 @@ export default function PdfViewer({ materialId, title }) {
       reportPage(findCurrentPage());
     };
     const everySecond = setInterval(() => {
+      // what is on screen, when it changed (scrolling, zooming, resizing, the PDF appearing)
+      if (document.visibilityState === "visible") {
+        const view = findView();
+        if (view && viewChanged(view, lastView.current)) {
+          lastView.current = view;
+          log("view", { ...BASE, ...view });
+        }
+      }
       if (!scrollState.current.moved) return;
       scrollState.current.moved = false;
       log("scroll", {
@@ -112,7 +166,7 @@ export default function PdfViewer({ materialId, title }) {
       el.removeEventListener("scroll", onScroll);
       clearInterval(everySecond);
     };
-  }, [log, reportPage, findCurrentPage]);
+  }, [log, reportPage, findCurrentPage, findView]);
 
   // ----- selecting and copying text in the PDF -----
   useEffect(() => {

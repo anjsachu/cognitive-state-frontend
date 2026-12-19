@@ -1,0 +1,189 @@
+/* components/study/contentmap.css
+   The content map in Researcher tools → Lectures (ContentMap.js) and its summary in the
+   session set-up (SetupDialog.js). The colours (--teal, --muted, --line, …) come from .root in study.css. */
+
+.mapToggle {
+  grid-column: 2 / -1;
+  justify-self: start;
+}
+.mapPanel {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 6px;
+  background: #f6f8f7;
+  font-size: 13px;
+}
+.mapPanel > p:first-child {
+  color: var(--muted);
+}
+.mapStatus {
+  font-weight: 600;
+}
+.mapMeta {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 12px;
+}
+.mapConfirm {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: #6b4a12;
+  font-weight: 600;
+}
+
+/* one section */
+.mapSection {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+}
+.mapSection > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding: 9px 12px;
+  cursor: pointer;
+  list-style: none;
+}
+.mapSection > summary::-webkit-details-marker {
+  display: none;
+}
+.mapSection > summary:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+.mapSection[open] > summary {
+  border-bottom: 1px solid var(--line);
+}
+.mapNumber {
+  min-width: 20px;
+  color: var(--teal);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.mapSection h4 {
+  margin: 12px 12px 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.mapIdeas {
+  margin: 0 12px 6px;
+  padding-left: 18px;
+}
+.mapIdeas li + li {
+  margin-top: 2px;
+}
+
+/* the items of a section */
+.mapItems {
+  list-style: none;
+  margin: 8px 12px 12px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.mapItem {
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.mapItemHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+.mapKind {
+  font-size: 11px;
+  font-weight: 700;
+  color: #51635f;
+}
+.mapInQuiz {
+  padding: 1px 7px;
+  border-radius: 10px;
+  background: #e5efe9;
+  color: #24614c;
+  font-size: 11px;
+  font-weight: 600;
+}
+.mapRemove {
+  border: 0;
+  background: transparent;
+  padding: 2px 4px;
+  color: #a5402b;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.mapRemove:hover:not(:disabled) {
+  text-decoration: underline;
+}
+.mapRemove:focus-visible {
+  outline: 2px solid var(--teal);
+  border-radius: 3px;
+}
+.mapText {
+  line-height: 1.45;
+}
+.mapOptions {
+  margin: 6px 0 0;
+  padding-left: 20px;
+  list-style: lower-alpha;
+}
+.mapOptions li.right {
+  color: #24614c;
+  font-weight: 600;
+}
+.mapOptions li.right::after {
+  content: " ✓";
+}
+.mapSource {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-style: italic;
+}
+
+/* the session set-up: upload a PDF for this session */
+.sessionUpload {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  font-size: 13px;
+}
+.sessionUpload .help {
+  margin: 0;
+}
+.sessionUploadRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.sessionUploadRow input[type="text"] {
+  flex: 1 1 220px;
+}
+.uploadLink {
+  align-self: flex-start;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--teal);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.uploadLink:hover {
+  text-decoration: underline;
+}

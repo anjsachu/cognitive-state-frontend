@@ -7,6 +7,8 @@
 // - selecting and copying from the conversation, so a paste into the notes shows pasteSource "ai"
 // Question and answer texts are stored only with text consent.
 // The conversation is kept in this browser tab, so a reload doesn't lose it.
+// The last few questions and answers go with each new question, so the AI can follow up
+// ("and the second one?"). Which AI answers is set up in lib/ai.js and .env.local.
 
 import { useEffect, useRef, useState } from "react";
 import { useLogger } from "./LoggerProvider.js";
@@ -15,6 +17,7 @@ import { getCurrentPage, withPage } from "../../lib/client/position.js";
 import { Icon, cx } from "./ui.js";
 
 const MAX_QUESTION_LENGTH = 2000;
+const HISTORY_MESSAGES = 6; // the last 3 questions and answers
 const BASE = { target: "ai" };
 const chatKey = (sessionId) => `studylog:ai:${sessionId}`;
 
@@ -51,6 +54,7 @@ export default function AiChat() {
   const [hasText, setHasText] = useState(false);
 
   const storeText = session?.consent?.storeText === true;
+  const testMode = session?.ui?.aiTestMode !== false; // no real AI set up on the server
 
   // ----- typing in the question box -----
   useEffect(() => {
@@ -135,6 +139,10 @@ export default function AiChat() {
 
     const chatId = newChatId();
     const sentAt = performance.now();
+    const history = messages
+      .filter((m) => m.role === "you" || m.role === "ai")
+      .slice(-HISTORY_MESSAGES)
+      .map((m) => ({ role: m.role, text: m.text }));
 
     const fields = withPage({ ...BASE, chatId, docLen: question.length });
     if (storeText) fields.text = question;
@@ -158,6 +166,7 @@ export default function AiChat() {
           sessionId: session.sessionId,
           question,
           page: getCurrentPage(),
+          history,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -206,9 +215,13 @@ export default function AiChat() {
           </span>
           <h2>Ask the AI</h2>
         </div>
-        <span className="testMode">Test mode</span>
+        {testMode && <span className="testMode">Test mode</span>}
       </div>
-      <p className="modeNote">(test mode: answers are not real yet)</p>
+      <p className="modeNote">
+        {testMode
+          ? "(test mode: answers are not real yet)"
+          : "Answers come from an AI and can be wrong."}
+      </p>
 
       <div ref={listRef} aria-live="polite" className="chat">
         {messages.length === 0 && !waiting && (

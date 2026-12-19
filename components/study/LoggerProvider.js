@@ -3,11 +3,14 @@
 // components/study/LoggerProvider.js
 // Makes the logger available to every component of the study page.
 //
-//   const { ready, session, lastEnd, log, begin, end, registerBeforeEnd } = useLogger();
+//   const { ready, session, lastEnd, log, begin, end, registerBeforeEnd, onEvent } = useLogger();
 //   log("marker", { target: "page", label: "block_start" });
 //
 //   registerBeforeEnd(fn) runs fn just before a session ends (e.g. a last snapshot of the notes).
 //   It returns a function that removes fn again.
+//
+//   onEvent(fn) calls fn(event) for every event logged through log() (e.g. to follow activity
+//   live). It returns a function that removes fn again.
 //
 //   const status = useLoggerStatus(); // counts for a status display, updates every second
 
@@ -37,6 +40,7 @@ export function LoggerProvider({ children }) {
   const [lastEnd, setLastEnd] = useState(null); // result of the last "end session"
   const loggerRef = useRef(null);
   const beforeEndRef = useRef(new Set());
+  const listenersRef = useRef(new Set());
 
   // Connects a logger to a session: a new one, or the same one after a page reload
   const attach = useCallback((active, isNew) => {
@@ -99,16 +103,38 @@ export function LoggerProvider({ children }) {
     return result;
   }, []);
 
-  const log = useCallback(
-    (type, fields, timeStamp) =>
-      loggerRef.current?.log(type, fields, timeStamp) ?? null,
-    [],
-  );
+  const log = useCallback((type, fields, timeStamp) => {
+    const event = loggerRef.current?.log(type, fields, timeStamp) ?? null;
+    if (event) {
+      for (const fn of listenersRef.current) {
+        try {
+          fn(event);
+        } catch (err) {
+          console.error("[logger] event listener failed:", err);
+        }
+      }
+    }
+    return event;
+  }, []);
+
+  const onEvent = useCallback((fn) => {
+    listenersRef.current.add(fn);
+    return () => listenersRef.current.delete(fn);
+  }, []);
 
   // Kept separate from the status, so components that only log don't re-render every second
   const value = useMemo(
-    () => ({ ready, session, lastEnd, begin, end, log, registerBeforeEnd }),
-    [ready, session, lastEnd, begin, end, log, registerBeforeEnd],
+    () => ({
+      ready,
+      session,
+      lastEnd,
+      begin,
+      end,
+      log,
+      registerBeforeEnd,
+      onEvent,
+    }),
+    [ready, session, lastEnd, begin, end, log, registerBeforeEnd, onEvent],
   );
 
   return (

@@ -3,7 +3,8 @@
 // components/study/StudyHeader.js
 // The bar at the top of a running session: the participant code, whether the work
 // is being saved, "I'm stuck" (if switched on in the settings), the camera and
-// microphone switches, and "End session".
+// microphone switches, and "End session". After "Yes, end session", onEnd() opens the
+// questions at the end (see StudyApp.js), which then end the session.
 
 import { useState } from "react";
 import { useLogger, useLoggerStatus } from "./LoggerProvider.js";
@@ -33,15 +34,9 @@ function SaveState() {
   );
 }
 
-export default function StudyHeader() {
-  const { session, end } = useLogger();
+export default function StudyHeader({ onEnd }) {
+  const { session } = useLogger();
   const [confirming, setConfirming] = useState(false);
-  const [ending, setEnding] = useState(false);
-
-  async function onEnd() {
-    setEnding(true);
-    await end("completed");
-  }
 
   return (
     <header className="sessionBar">
@@ -72,16 +67,17 @@ export default function StudyHeader() {
           <button
             type="button"
             className="button danger small"
-            onClick={onEnd}
-            disabled={ending}
+            onClick={() => {
+              setConfirming(false);
+              onEnd();
+            }}
           >
-            {ending ? "Ending…" : "Yes, end session"}
+            Yes, end session
           </button>
           <button
             type="button"
             className="button ghost small"
             onClick={() => setConfirming(false)}
-            disabled={ending}
           >
             Keep working
           </button>

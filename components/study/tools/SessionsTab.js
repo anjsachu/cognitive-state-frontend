@@ -226,6 +226,18 @@ export default function SessionsTab({ api }) {
           <Icon name="download" />{" "}
           {downloading === "pages" ? "Preparing…" : "Lecture page texts"}
         </button>
+        <button
+          type="button"
+          className="button secondary"
+          disabled={noDownload}
+          onClick={() => download({ what: "sections" }, "sections")}
+          title="Where each section of each session's lecture starts and ends: reading.py and features.py need it"
+        >
+          <Icon name="download" />{" "}
+          {downloading === "sections"
+            ? "Preparing…"
+            : "Sections of each session"}
+        </button>
       </div>
       <Check
         checked={!withText}

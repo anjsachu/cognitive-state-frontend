@@ -12,6 +12,7 @@ import { useLiveState, describeLiveState } from "./LiveState.js";
 import { useReading, describeReading } from "./Reading.js";
 import { useNotesCheck, describeNotes } from "./NotesCheck.js";
 import { useLessons, describeLessons, SHOW_LESSON_NOW } from "./Lessons.js";
+import { useNeuraStatus, describeNeura } from "./NeuraConnection.js";
 import { nowEpochMs } from "../../lib/client/clock.js";
 
 export default function LoggerStatus() {
@@ -22,6 +23,7 @@ export default function LoggerStatus() {
   const reading = useReading();
   const notes = useNotesCheck();
   const lessons = useLessons();
+  const neura = useNeuraStatus();
 
   if (!session) return null;
 
@@ -72,6 +74,11 @@ export default function LoggerStatus() {
         <span data-testid="lessons">
           Lessons:{" "}
           <b>{describeLessons(lessons, nowEpochMs() - session.startEpochMs)}</b>
+        </span>
+      )}
+      {(session.consent?.camera || session.consent?.mic) && (
+        <span data-testid="neura">
+          Camera models: <b>{describeNeura(neura)}</b>
         </span>
       )}
       <button

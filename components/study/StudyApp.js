@@ -10,7 +10,8 @@
 //   the session ends with it again, after the last questions (see KnowledgeTest.js).
 //   While the learner reads, Reading.js follows which section of the lecture is on screen,
 //   NotesCheck.js compares their notes with the lecture, and Lessons.js offers a micro-lesson
-//   when they seem to need one.
+//   when they seem to need one. While the camera or microphone is on, NeuraConnection.js sends
+//   them to the NEURA camera and voice models and passes their predictions to ModelStates.js.
 //
 // The admin token is kept in memory only while the next dialog needs it,
 // and forgotten as soon as a session starts or a dialog closes.
@@ -25,6 +26,7 @@ import AiChat from "./AiChat.js";
 import PdfPane from "./PdfPane.js";
 import CheckIns from "./CheckIns.js";
 import ModelStates from "./ModelStates.js";
+import NeuraConnection from "./NeuraConnection.js";
 import { EndQuestions } from "./Questionnaires.js";
 import { KnowledgeTest, useKnowledgeTest } from "./KnowledgeTest.js";
 import { AttentionProvider } from "./Attention.js";
@@ -81,6 +83,7 @@ function Workspace({ session }) {
               <main className="workspace">
                 <PageTracker />
                 <ModelStates />
+                <NeuraConnection />
                 <StudyHeader onEnd={() => setStage("questions")} />
                 {showTestTools && <LoggerStatus />}
                 <div

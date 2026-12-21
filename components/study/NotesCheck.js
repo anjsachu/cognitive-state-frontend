@@ -14,9 +14,11 @@
 //   (the session stays open for the last questions and the quiz while that happens)
 //
 // Recorded (notes_check events):
-//   label "piece"    once per new piece: noteId, sectionId (where it belongs), typedSectionId (the
-//                    section on screen when it was typed), match, words, copiedShare, verdict,
-//                    modelVersion; the piece's text and the AI's reason only with text consent
+//   label "piece"    once per new piece: noteId, sectionId (where its words show it belongs),
+//                    typedSectionId (the section on screen when it was typed), placedBy ("words",
+//                    or "screen": its words don't show its section, so it was judged against
+//                    typedSectionId), match, words, copiedShare, verdict, modelVersion; the piece's
+//                    text and the AI's reason only with text consent
 //   label "summary"  whenever the notes as a whole change: notePieces, sectionsCovered,
 //                    keyIdeasCovered, keyIdeasTotal, notesWrong, notesPartly, copiedShare
 // Participants see nothing of this; the testing strip shows it.
@@ -192,7 +194,9 @@ export function NotesCheckProvider({ finishing = false, children }) {
             copiedShare: r.copiedShare,
             modelVersion: data.model,
           };
-          if (r.sectionId) fields.sectionId = r.sectionId;
+          if (r.sectionId && r.placedBy !== "screen")
+            fields.sectionId = r.sectionId;
+          if (r.placedBy) fields.placedBy = r.placedBy;
           if (typedIn.get(r.id)) fields.typedSectionId = typedIn.get(r.id);
           if (storeText) {
             fields.text = byId.get(r.id)?.text;

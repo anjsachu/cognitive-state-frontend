@@ -9,6 +9,7 @@ import { getDb, COLLECTIONS } from "../../../lib/mongodb.js";
 import { validateSessionStart } from "../../../lib/validate.js";
 import { SCHEMA_VERSION } from "../../../lib/eventSchema.js";
 import { getSettings } from "../../../lib/settings.js";
+import { LESSON_SET } from "../../../lib/lessons.js";
 import { requireAdmin } from "../../../lib/adminAuth.js";
 import { aiStatus } from "../../../lib/ai.js";
 import { readJson, ok, fail, serverError } from "../../../lib/http.js";
@@ -38,6 +39,10 @@ export async function POST(request) {
       lessonMinutes: settings.lessonMinutes,
       lessonSource: settings.lessonSource,
       milestoneMinutes: settings.milestoneMinutes,
+      breaks: settings.breaks,
+      breakMinutes: settings.breakMinutes,
+      breakSeconds: settings.breakSeconds,
+      lessonSet: LESSON_SET, // which lesson kinds this app version has (lib/lessons.js)
     };
 
     // Create the participant the first time we see their code

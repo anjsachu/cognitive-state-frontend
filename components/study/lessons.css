@@ -140,3 +140,92 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+
+/* A recap: which question, the score, where to look again */
+.lessonProgress {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.lessonScore {
+  font-family: var(--font-serif);
+  font-size: 19px;
+  line-height: 1.3;
+}
+.lessonLookAgain {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lessonLookAgain li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--red);
+  border-radius: 4px;
+  background: var(--red-soft);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.lessonLookAgain .tableLink {
+  align-self: flex-start;
+}
+
+/* "Missing from your notes" and the break's suggestions */
+.lessonIdeas {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding-left: 20px;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+/* The break: the lecture covered, a countdown in the middle */
+.breakOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(15, 41, 37, 0.86);
+  animation: lessonAppear 0.3s ease-out;
+}
+.breakBox {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: min(420px, 100%);
+  padding: 30px 28px;
+  border-radius: 16px;
+  background: #fff;
+  text-align: center;
+}
+.breakBox h2 {
+  font-family: var(--font-serif);
+  font-size: 24px;
+}
+.breakClock {
+  font-family: var(--font-serif);
+  font-size: 56px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--teal-dark);
+}
+.breakHint {
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.5;
+}
+@media (prefers-reduced-motion: reduce) {
+  .breakOverlay {
+    animation: none;
+  }
+}

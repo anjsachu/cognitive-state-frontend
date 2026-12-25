@@ -10,6 +10,8 @@
 // - zooming in and out (pdf_zoom)
 // - selecting and copying text from the PDF (selection, copy)
 // Pages far from the screen are not drawn, so long PDFs stay fast.
+// "Go to page" (the browser event studylog:go-to-page, { page }, e.g. from a recap in Lessons.js)
+// scrolls that page to the top; the scrolling is recorded as usual.
 //
 // Load this file through PdfPane.js: the PDF library only works in the browser.
 
@@ -38,6 +40,7 @@ const DRAW_AROUND = 2; // draw this many pages above and below the current one
 const PADDING = 28; // same as .pdfScroll in study.css
 const BASE = { target: "pdf" };
 const round3 = (n) => Math.round(n * 1000) / 1000;
+const GO_TO_PAGE = "studylog:go-to-page"; // the same as in Lessons.js
 
 // Has the part of the lecture on screen changed (more than a tiny scroll)?
 function viewChanged(a, b) {
@@ -195,6 +198,21 @@ export default function PdfViewer({ materialId, title }) {
       el.removeEventListener("copy", onCopy);
     };
   }, [log, findCurrentPage]);
+
+  // ----- "Go to page": that page at the top -----
+  useEffect(() => {
+    const onGo = (e) => {
+      const el = scrollRef.current;
+      const node = pageRefs.current.get(Number(e.detail?.page));
+      if (!el || !node) return;
+      el.scrollTop +=
+        node.getBoundingClientRect().top -
+        el.getBoundingClientRect().top -
+        PAGE_GAP / 2;
+    };
+    window.addEventListener(GO_TO_PAGE, onGo);
+    return () => window.removeEventListener(GO_TO_PAGE, onGo);
+  }, []);
 
   // ----- zoom: keep the same place in the document -----
   const changeZoom = (next) => {

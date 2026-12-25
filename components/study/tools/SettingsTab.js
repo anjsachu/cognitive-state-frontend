@@ -2,7 +2,8 @@
 
 // components/study/tools/SettingsTab.js
 // What participants see: the AI box, the testing strip, the check-ins and "I'm stuck";
-// whether the AI checks the notes against the lecture; and the micro-lessons.
+// whether the AI checks the notes against the lecture; the micro-lessons (including where
+// their triggers come from: the text only, or the camera when it is on); and the short breaks.
 // Changes apply to sessions started after saving.
 // Also shows whether a real AI is set up (in .env.local), with a button to test it.
 
@@ -18,6 +19,11 @@ const KEYS = [
   "lessons",
   "lessonHoldBack",
   "lessonMinutes",
+  "lessonSource",
+  "milestoneMinutes",
+  "breaks",
+  "breakMinutes",
+  "breakSeconds",
 ];
 
 // A whole number from min to max, or null
@@ -95,6 +101,27 @@ export default function SettingsTab({ api, settings, onSaved }) {
         text: "Micro-lessons: enter a whole number of minutes from 1 to 30.",
       });
     }
+    const milestoneMinutes = wholeNumber(form.milestoneMinutes, 0, 30);
+    if (milestoneMinutes === null) {
+      return setMessage({
+        error: true,
+        text: "Milestones: enter a whole number of minutes from 0 to 30.",
+      });
+    }
+    const breakMinutes = wholeNumber(form.breakMinutes, 0, 60);
+    if (breakMinutes === null) {
+      return setMessage({
+        error: true,
+        text: "Breaks: enter a whole number of minutes from 0 to 60.",
+      });
+    }
+    const breakSeconds = wholeNumber(form.breakSeconds, 30, 300);
+    if (breakSeconds === null) {
+      return setMessage({
+        error: true,
+        text: "Breaks: enter a break length from 30 to 300 seconds.",
+      });
+    }
 
     setSaving(true);
     try {
@@ -109,6 +136,11 @@ export default function SettingsTab({ api, settings, onSaved }) {
           lessons: form.lessons,
           lessonHoldBack: holdBack,
           lessonMinutes,
+          lessonSource: form.lessonSource,
+          milestoneMinutes,
+          breaks: form.breaks,
+          breakMinutes,
+          breakSeconds,
         },
       });
       onSaved(data.settings);
@@ -264,11 +296,12 @@ export default function SettingsTab({ api, settings, onSaved }) {
             <h2>Micro-lessons</h2>
             <p>
               When a participant seems to need help (a wrong note, confusion,
-              boredom or skimming), a short check question, flashcard or simpler
-              explanation about the section they are on can appear. Some of
-              these moments are held back by chance, so you can compare later
-              whether the lessons help. &quot;I&apos;m stuck&quot; always gets a
-              lesson. This needs a content map of the lecture.
+              boredom or skimming) or reaches a milestone (a section read), a
+              short check question, flashcard or simpler explanation about the
+              section can appear. Some of these moments are held back by chance,
+              so you can compare later whether the lessons help. &quot;I&apos;m
+              stuck&quot; always gets a lesson. This needs a content map of the
+              lecture.
             </p>
           </div>
         </div>
@@ -314,6 +347,105 @@ export default function SettingsTab({ api, settings, onSaved }) {
             value={form.lessonMinutes}
             onChange={(e) =>
               set("lessonMinutes")(
+                e.target.value === "" ? "" : Number(e.target.value),
+              )
+            }
+          />
+        </Field>
+        <Field
+          label="Lesson triggers from"
+          help={`Where "confused" and "bored or switched off" come from. Text only: the AI's reading of the questions to the AI box, so every session gets lessons the same way; the camera's estimates are still recorded. Camera when on: the camera decides while it is on, the text otherwise. "I'm stuck", wrong notes and skimming work the same with both.`}
+        >
+          <select
+            style={{ maxWidth: 260 }}
+            disabled={!form.lessons}
+            value={form.lessonSource}
+            onChange={(e) => set("lessonSource")(e.target.value)}
+          >
+            <option value="text">Text only</option>
+            <option value="camera">Camera when on</option>
+          </select>
+        </Field>
+        <Field
+          label="A milestone after … minutes without a lesson moment"
+          help={`Milestones come from reading progress, not from a state: when a participant moves on from a section they have read, or after this many minutes without any lesson moment while they are active. They are held back by chance like the others. 0 = only after a section was read.`}
+        >
+          <input
+            type="number"
+            min="0"
+            max="30"
+            step="1"
+            inputMode="numeric"
+            style={{ maxWidth: 140 }}
+            disabled={!form.lessons}
+            value={form.milestoneMinutes}
+            onChange={(e) =>
+              set("milestoneMinutes")(
+                e.target.value === "" ? "" : Number(e.target.value),
+              )
+            }
+          />
+        </Field>
+      </div>
+
+      <div className="subsection">
+        <div className="contentHeading">
+          <div>
+            <h2>Short breaks</h2>
+            <p>
+              When a participant seems tired (back after more than two minutes
+              without any input, or, with &quot;camera when on&quot;, the camera
+              says low vigilant or drowsy), a card suggests a short break.
+              During the break the lecture is covered and its reading time
+              stops. Never in the first 10 minutes, at most one every 15
+              minutes, held back by chance like the lessons. About 2 minutes
+              after each break moment, shown or held back, a check-in comes, so
+              you can compare the state before and after.
+            </p>
+          </div>
+        </div>
+        <Check checked={form.breaks} onChange={set("breaks")}>
+          Offer short breaks
+          <small>
+            Each moment, whether the break was shown or held back, taken or
+            skipped, and how long it lasted is recorded.
+          </small>
+        </Check>
+        <Field
+          label="Also a break after … minutes without one"
+          help="Like the Pomodoro technique, the same for everyone, for comparison. 0 = only when the participant seems tired."
+        >
+          <input
+            type="number"
+            min="0"
+            max="60"
+            step="1"
+            inputMode="numeric"
+            style={{ maxWidth: 140 }}
+            disabled={!form.breaks}
+            value={form.breakMinutes}
+            onChange={(e) =>
+              set("breakMinutes")(
+                e.target.value === "" ? "" : Number(e.target.value),
+              )
+            }
+          />
+        </Field>
+        <Field
+          label="A break lasts … seconds"
+          help={`From 30 to 300. Participants can end it early with "I'm back".`}
+        >
+          <input
+            type="number"
+            min="30"
+            max="300"
+            step="10"
+            inputMode="numeric"
+            style={{ maxWidth: 140 }}
+            disabled={!form.breaks}
+            value={form.breakSeconds}
+            onChange={(e) =>
+              set("breakSeconds")(
                 e.target.value === "" ? "" : Number(e.target.value),
               )
             }

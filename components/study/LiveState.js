@@ -21,12 +21,19 @@
 // (label = the class or "unknown", basis = the source it came from, confidence as given).
 // Participants see nothing of this; the testing strip shows it.
 //
+// A second, text-only view (the same rules with the text as the only source) is kept for the
+// micro-lessons: with the setting "lesson triggers from: text only" (conditions.lessonSource
+// "text"), they look at that view, so the camera's estimates are recorded but trigger nothing.
+// The text-only view is not recorded separately: its estimates are the text's own model_state events.
+//
 //   <LiveStateProvider> … </LiveStateProvider>   around the workspace
 //   const live = useLiveState();   { engagement: { value, source, at, confidence } | null, ... }
+//   const forLessons = useLessonState(conditions);   the view the lessons use
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useLogger } from "./LoggerProvider.js";
 import labelSpec from "../../lib/labels.json";
+import { triggersFrom } from "../../lib/lessons.js";
 
 export const SOURCE_ORDER = ["fusion", "camera", "voice", "text"];
 export const FRESH_FOR_MS = {
@@ -46,12 +53,14 @@ export function mergedClass(model, label) {
   return spec.classes.includes(label) ? label : null;
 }
 
+export const TEXT_ONLY = ["text"];
+
 // From the newest estimate of every source and model: the state now
-export function decideState(latest, now) {
+export function decideState(latest, now, sources = SOURCE_ORDER) {
   const state = {};
   for (const model of MODELS) {
     state[model] = null;
-    for (const source of SOURCE_ORDER) {
+    for (const source of sources) {
       const estimate = latest.get(`${source}:${model}`);
       if (estimate && now - estimate.at <= FRESH_FOR_MS[source]) {
         state[model] = { ...estimate, source };
@@ -67,9 +76,14 @@ const key = (estimate) =>
 
 const LiveStateContext = createContext(null);
 
+const EMPTY_VIEWS = {
+  all: decideState(new Map(), 0),
+  text: decideState(new Map(), 0, TEXT_ONLY),
+};
+
 export function LiveStateProvider({ children }) {
   const { session, log, onEvent } = useLogger();
-  const [state, setState] = useState(() => decideState(new Map(), 0));
+  const [views, setViews] = useState(EMPTY_VIEWS);
   const latest = useRef(new Map()); // "camera:emotion" → { value, confidence, at }
   const sessionId = session?.sessionId;
 
@@ -77,13 +91,19 @@ export function LiveStateProvider({ children }) {
     if (!sessionId) return;
     latest.current = new Map();
     let shown = decideState(latest.current, Date.now()); // what was decided (and recorded) last
+    let shownText = decideState(latest.current, Date.now(), TEXT_ONLY);
 
     const decide = () => {
-      const next = decideState(latest.current, Date.now());
+      const now = Date.now();
+      const next = decideState(latest.current, now);
+      const nextText = decideState(latest.current, now, TEXT_ONLY);
       const changed = MODELS.filter(
         (model) => key(next[model]) !== key(shown[model]),
       );
-      if (changed.length === 0) return;
+      const textChanged = MODELS.some(
+        (model) => key(nextText[model]) !== key(shownText[model]),
+      );
+      if (changed.length === 0 && !textChanged) return;
       for (const model of changed) {
         const estimate = next[model];
         log("model_state", {
@@ -97,8 +117,9 @@ export function LiveStateProvider({ children }) {
             : {}),
         });
       }
-      shown = next;
-      setState(next);
+      if (changed.length > 0) shown = next;
+      if (textChanged) shownText = nextText;
+      setViews({ all: shown, text: shownText });
     };
 
     const stopListening = onEvent((event) => {
@@ -119,19 +140,26 @@ export function LiveStateProvider({ children }) {
     return () => {
       stopListening();
       clearInterval(timer);
-      setState(decideState(new Map(), 0));
+      setViews(EMPTY_VIEWS);
     };
   }, [sessionId, log, onEvent]);
 
   return (
-    <LiveStateContext.Provider value={state}>
+    <LiveStateContext.Provider value={views}>
       {children}
     </LiveStateContext.Provider>
   );
 }
 
+/** The live state from all sources (what is recorded and shown in the testing strip). */
 export function useLiveState() {
-  return useContext(LiveStateContext) ?? decideState(new Map(), 0);
+  return (useContext(LiveStateContext) ?? EMPTY_VIEWS).all;
+}
+
+/** The view the micro-lessons use: text only, or all sources (see triggersFrom in lib/lessons.js). */
+export function useLessonState(conditions) {
+  const views = useContext(LiveStateContext) ?? EMPTY_VIEWS;
+  return triggersFrom(conditions) === "text" ? views.text : views.all;
 }
 
 const NAMES = { alertness: "alertness", emotion: "feeling" };

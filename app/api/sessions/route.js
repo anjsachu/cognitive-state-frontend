@@ -36,6 +36,8 @@ export async function POST(request) {
       lessons: settings.lessons,
       lessonHoldBack: settings.lessonHoldBack,
       lessonMinutes: settings.lessonMinutes,
+      lessonSource: settings.lessonSource,
+      milestoneMinutes: settings.milestoneMinutes,
     };
 
     // Create the participant the first time we see their code

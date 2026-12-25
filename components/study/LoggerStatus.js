@@ -11,7 +11,12 @@ import { sendTestPredictions } from "./ModelStates.js";
 import { useLiveState, describeLiveState } from "./LiveState.js";
 import { useReading, describeReading } from "./Reading.js";
 import { useNotesCheck, describeNotes } from "./NotesCheck.js";
-import { useLessons, describeLessons, SHOW_LESSON_NOW } from "./Lessons.js";
+import {
+  useLessons,
+  describeLessons,
+  SHOW_LESSON_NOW,
+  SHOW_BREAK_NOW,
+} from "./Lessons.js";
 import { useNeuraStatus, describeNeura } from "./NeuraConnection.js";
 import { nowEpochMs } from "../../lib/client/clock.js";
 
@@ -102,6 +107,15 @@ export default function LoggerStatus() {
           onClick={() => window.dispatchEvent(new Event(SHOW_LESSON_NOW))}
         >
           Show a lesson
+        </button>
+      )}
+      {lessons.breaksOn && (
+        <button
+          type="button"
+          title="The break card, always shown (recorded as a test)"
+          onClick={() => window.dispatchEvent(new Event(SHOW_BREAK_NOW))}
+        >
+          Show a break
         </button>
       )}
       {(session.consent?.camera || session.consent?.mic) && (

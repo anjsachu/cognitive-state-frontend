@@ -46,6 +46,7 @@ function Workspace({ session }) {
   const { log, end } = useLogger();
   const [stage, setStage] = useState("work"); // work | questions (the last questions) | post (the quiz after reading)
   const [lessonOpen, setLessonOpen] = useState(false); // no check-in while a micro-lesson is open
+  const [onBreak, setOnBreak] = useState(false); // a break (Lessons.js): the lecture covered, no reading time
   const hasPdf = Boolean(session.materialId && session.materialId !== "none");
   const showAi = session.conditions?.aiBox !== false;
   const showTestTools = session.ui?.testTools !== false;
@@ -74,11 +75,12 @@ function Workspace({ session }) {
   return (
     <AttentionProvider>
       <LiveStateProvider>
-        <ReadingProvider paused={stage !== "work" || lectureHidden}>
+        <ReadingProvider paused={stage !== "work" || lectureHidden || onBreak}>
           <NotesCheckProvider finishing={stage !== "work"}>
             <LessonsProvider
               paused={stage !== "work" || lectureHidden}
               onOpenChange={setLessonOpen}
+              onBreakChange={setOnBreak}
             >
               <main className="workspace">
                 <PageTracker />
@@ -88,7 +90,7 @@ function Workspace({ session }) {
                 {showTestTools && <LoggerStatus />}
                 <div
                   className={cx("workArea", !hasPdf && "notesOnly")}
-                  inert={lectureHidden}
+                  inert={lectureHidden || onBreak}
                 >
                   {hasPdf && !notLoadedYet && (
                     <PdfPane

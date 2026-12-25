@@ -15,7 +15,7 @@
 // lib/labels.json, the one list shared with the models and the analysis scripts.
 //
 // Recorded:
-//   probe_shown   the card appears          (probeId, page, label = timer | test)
+//   probe_shown   the card appears          (probeId, page, label = timer | test | after_break)
 //   probe_answer  the card closes           (probeId, page, responseMs, sleepiness, engagement,
 //                                             boredom, confusion, frustration, emotion,
 //                                             label = answered | skipped | timeout | stopped |
@@ -35,6 +35,9 @@
 // card waits for a 3-second pause (at most 30 seconds), so it doesn't cut a sentence. It never
 // moves the keyboard focus away from the notes. The next due time is kept in this browser tab,
 // so a reload doesn't restart the clock.
+// After a break moment (shown or held back, Lessons.js) the browser event studylog:check-in-after
+// ({ ms, label }) moves the next check-in to ms from now; it is recorded with that label
+// (after_break), so the analysis can compare the state before and after.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLogger } from "./LoggerProvider.js";
@@ -45,6 +48,8 @@ import "./checkins.css";
 
 // The testing strip's "Show a check-in" button sends this browser event
 export const SHOW_CHECK_IN_NOW = "studylog:show-check-in";
+// The next check-in at a set time, with its own label: { ms, label } (see above)
+export const CHECK_IN_AFTER = "studylog:check-in-after";
 
 // The sleepiness scale: 1 to 9, each with the words UTA-RLDD used
 const SLEEPINESS_WORDS = Object.fromEntries(
@@ -133,6 +138,7 @@ export default function CheckIns({ minutes, paused = false }) {
   const keepButton = useRef(null);
   const stopButton = useRef(null);
   const askedToStop = useRef(false);
+  const nextLabel = useRef(null); // the label of the next card, when it was set (after_break)
 
   const sessionId = session?.sessionId;
 
@@ -223,12 +229,19 @@ export default function CheckIns({ minutes, paused = false }) {
       if (now < readyAt) return;
       const typing = now - lastKeyAt.current < QUIET_MS;
       if (typing && now - readyAt < MAX_WAIT_MS) return; // let them finish the sentence
-      show("timer");
+      show(nextLabel.current ?? "timer");
+      nextLabel.current = null;
     }, TICK_MS);
+    const onAfter = (e) => {
+      if (stopped.current || ended.current || !(e.detail?.ms >= 0)) return;
+      writeDue(sessionId, Date.now() + e.detail.ms);
+      nextLabel.current = e.detail.label ?? null;
+    };
 
     window.addEventListener("keydown", onKey, true);
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener(SHOW_CHECK_IN_NOW, onTest);
+    window.addEventListener(CHECK_IN_AFTER, onAfter);
     const unregisterEnd = registerBeforeEnd(() => {
       ended.current = true;
       close("session_end");
@@ -245,6 +258,7 @@ export default function CheckIns({ minutes, paused = false }) {
       window.removeEventListener("keydown", onKey, true);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener(SHOW_CHECK_IN_NOW, onTest);
+      window.removeEventListener(CHECK_IN_AFTER, onAfter);
       unregisterEnd();
     };
   }, [sessionId, minutes, show, close, registerBeforeEnd]);

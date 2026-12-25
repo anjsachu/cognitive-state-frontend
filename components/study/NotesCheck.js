@@ -26,8 +26,11 @@
 //   <NotesCheckProvider finishing={...}> … </NotesCheckProvider>   around the workspace
 //   const notes = useNotesCheck();
 //     { mapped, ai, summary: { notes, sectionsCovered, checked, wrong, partly, copiedShare,
-//       keyIdeas, keyIdeasCovered }, problems: [{ sectionId, number, title, wrong, partly, at }] }
-//   problems: the sections the notes got wrong or partly wrong, newest first (for step 3)
+//       keyIdeas, keyIdeasCovered }, problems: [{ sectionId, number, title, wrong, partly, at }],
+//       gaps: { s3: [0, 2], ... } }
+//   problems: the sections the notes got wrong or partly wrong, newest first (for the lessons)
+//   gaps: per section, the key ideas (positions in the content map) the notes don't mention yet
+//         (for "missing from your notes", Lessons.js)
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useLogger } from "./LoggerProvider.js";
@@ -37,7 +40,7 @@ import { VERDICTS, splitPieces } from "../../lib/notesPieces.js";
 import rules from "../../lib/notesCheck.json";
 
 const storeKey = (sessionId) => `studylog:notescheck:${sessionId}`;
-const EMPTY = { mapped: null, ai: null, summary: null, problems: [] };
+const EMPTY = { mapped: null, ai: null, summary: null, problems: [], gaps: {} };
 const NotesCheckContext = createContext(EMPTY);
 
 function load(sessionId) {
@@ -82,6 +85,9 @@ function summarise(results, verdicts, coverage) {
       keyIdeasCovered: coverage.keyIdeasCovered,
     },
     problems: [...bySection.values()].sort((a, b) => b.at - a.at),
+    gaps: Object.fromEntries(
+      coverage.sections.map((s) => [s.id, s.missingIdeas ?? []]),
+    ),
   };
 }
 
@@ -205,7 +211,7 @@ export function NotesCheckProvider({ finishing = false, children }) {
           log("notes_check", fields);
         }
 
-        const { summary, problems } = summarise(
+        const { summary, problems, gaps } = summarise(
           data.pieces,
           verdicts,
           data.coverage,
@@ -227,7 +233,7 @@ export function NotesCheckProvider({ finishing = false, children }) {
           });
         }
         save();
-        setState({ mapped: true, ai: data.ai, summary, problems });
+        setState({ mapped: true, ai: data.ai, summary, problems, gaps });
       } catch {
         // offline for a moment: the next look tries again
       } finally {

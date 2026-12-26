@@ -57,7 +57,12 @@ export async function GET(request) {
       .sort({ seq: 1 })
       .toArray();
 
-    return ok(checkSession(session, events));
+    const camera = await db
+      .collection(COLLECTIONS.cameraFeatures)
+      .find({ sessionId }, { projection: { _id: 0, frames: 1 } })
+      .toArray();
+
+    return ok(checkSession(session, events, camera));
   } catch (err) {
     return serverError(err, "GET /api/admin/check");
   }

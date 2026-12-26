@@ -187,6 +187,7 @@ export default function SetupDialog({ adminToken, onStarted, onBack }) {
     logging: false,
     storeText: false,
     camera: false,
+    cameraFeatures: false,
     mic: false,
   });
   const [error, setError] = useState(null);
@@ -203,7 +204,13 @@ export default function SetupDialog({ adminToken, onStarted, onBack }) {
         : onBack,
   );
 
-  const agree = (key) => (value) => setConsent((c) => ({ ...c, [key]: value }));
+  // Without the camera there are no face measurements to store
+  const agree = (key) => (value) =>
+    setConsent((c) => ({
+      ...c,
+      [key]: value,
+      ...(key === "camera" && !value ? { cameraFeatures: false } : {}),
+    }));
 
   // The lectures a researcher has uploaded; choose: the one to choose afterwards
   const loadMaterials = useCallback(async (choose = null) => {
@@ -486,6 +493,19 @@ export default function SetupDialog({ adminToken, onStarted, onBack }) {
               <small>
                 No picture is saved, only what the camera models estimate (e.g.
                 alert or drowsy).
+              </small>
+            </Check>
+            <Check
+              checked={consent.cameraFeatures}
+              onChange={agree("cameraFeatures")}
+              disabled={!consent.camera}
+            >
+              Also store the face measurements the camera models use.
+              <small>
+                10 times a second while the camera is on: 20 points around the
+                eyes and lips, the position and turn of the head, and 52
+                face-expression scores. Never a picture. They help train better
+                camera models. Optional.
               </small>
             </Check>
             <Check checked={consent.mic} onChange={agree("mic")}>

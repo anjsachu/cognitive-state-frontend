@@ -10,7 +10,9 @@
 //   both on        also the backend's combined emotion
 // Every prediction goes to ModelStates.js, which records it (model_state) and feeds the live state.
 // Only predictions are recorded, never pictures or sound, and the backend is asked to record
-// nothing (see lib/neura/link.js).
+// nothing (see lib/neura/link.js). If the participant also ticked "Also store the face
+// measurements" (consent.cameraFeatures), lib/neura/featureRecorder.js stores the face measurements
+// the camera models use, 10 a second while face tracking runs (the camera-feature dataset).
 //
 // Where the backend is: NEXT_PUBLIC_BACKEND_WS in .env.local (the same setting as the dashboard),
 // e.g. ws://localhost:8000/ws/session on the study computer (the default) or
@@ -19,7 +21,8 @@
 //
 // Recorded as markers: neura_connected, neura_calibrated (the camera models are calibrated, about
 // 3 minutes after the start), neura_lost, neura_unreachable, neura_refused, face_tracking_failed,
-// microphone_failed. The testing strip shows the status (useNeuraStatus).
+// microphone_failed, camera_features_refused, camera_features_dropped. The testing strip shows the
+// status (useNeuraStatus).
 
 import { useEffect, useSyncExternalStore } from "react";
 import { useLogger } from "./LoggerProvider.js";
@@ -28,6 +31,8 @@ import { sendPrediction } from "./ModelStates.js";
 import { NeuraLink } from "../../lib/neura/link.js";
 import { FaceTracker } from "../../lib/neura/faceTracker.js";
 import { SentenceCutter } from "../../lib/neura/microphone.js";
+import { FeatureRecorder } from "../../lib/neura/featureRecorder.js";
+import { nowEpochMs } from "../../lib/client/clock.js";
 
 const BACKEND_WS =
   process.env.NEXT_PUBLIC_BACKEND_WS || "ws://localhost:8000/ws/session";
@@ -45,6 +50,7 @@ const OFF = {
   calibrationLeftS: null,
   face: "off",
   mic: "off",
+  cameraData: null, // the camera-feature dataset: { recording, saved, waiting, dropped, refused }
 };
 let current = OFF;
 const listeners = new Set();
@@ -87,6 +93,18 @@ export function describeNeura(s) {
   if (s.face === "failed") parts.push("face tracking failed");
   if (s.face === "loading") parts.push("face tracking loading");
   if (s.mic === "failed") parts.push("microphone failed");
+  const d = s.cameraData;
+  if (d) {
+    const extra = [
+      d.waiting && `${d.waiting} waiting`,
+      d.dropped && `${d.dropped} dropped`,
+    ].filter(Boolean);
+    parts.push(
+      d.refused
+        ? "camera data refused by the server"
+        : `camera data: ${d.saved} chunk${d.saved === 1 ? "" : "s"} saved${extra.length ? ` (${extra.join(", ")})` : ""}`,
+    );
+  }
   return parts.join("; ");
 }
 
@@ -95,12 +113,15 @@ export default function NeuraConnection() {
   const sessionId = session?.sessionId;
   const camera = session?.consent?.camera === true;
   const mic = session?.consent?.mic === true;
+  const cameraFeatures = camera && session?.consent?.cameraFeatures === true;
+  const startEpochMs = session?.startEpochMs;
 
   useEffect(() => {
     if (!sessionId || !(camera || mic)) return;
     let link = null;
     let face = null;
     let cutter = null;
+    let recorder = null;
     let streams = { camera: null, mic: null };
     const marker = (label) => log("marker", { target: "page", label });
 
@@ -124,6 +145,8 @@ export default function NeuraConnection() {
         mic: event.detail?.mic ?? null,
       };
       if (next.camera !== streams.camera) {
+        recorder?.stop(); // sends what it has
+        recorder = null;
         face?.stop();
         face = null;
         setStatus({ face: "off" });
@@ -131,7 +154,19 @@ export default function NeuraConnection() {
           const tracker = (face = new FaceTracker());
           setStatus({ face: "loading" });
           tracker.start(next.camera).then(
-            () => face === tracker && setStatus({ face: "on" }),
+            () => {
+              if (face !== tracker) return;
+              setStatus({ face: "on" });
+              if (!cameraFeatures) return;
+              recorder = new FeatureRecorder({
+                sessionId,
+                sessionT: () => nowEpochMs() - startEpochMs,
+                getFrame: () => tracker.latest(),
+                onStatus: (cameraData) => setStatus({ cameraData }),
+                onMarker: marker,
+              });
+              recorder.start();
+            },
             () => {
               if (face !== tracker) return;
               marker("face_tracking_failed");
@@ -168,11 +203,12 @@ export default function NeuraConnection() {
     return () => {
       window.removeEventListener(MEDIA_EVENT, onMedia);
       link?.stop();
+      recorder?.stop();
       face?.stop();
       cutter?.stop();
       setStatus(OFF);
     };
-  }, [sessionId, camera, mic, log]);
+  }, [sessionId, camera, mic, cameraFeatures, startEpochMs, log]);
 
   return null;
 }

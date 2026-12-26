@@ -6,6 +6,8 @@
 //   GET /api/admin/export?what=events&sessionId=...     the events of one session
 //   GET /api/admin/export?what=pages                    the text of every lecture page
 //   GET /api/admin/export?what=sections                 the sections of each session's content map
+//   GET /api/admin/export?what=camera                   the camera-feature dataset (analysis/camera.py)
+//   GET /api/admin/export?what=camera&sessionId=...     the camera data of one session
 //
 // Add &text=no to leave out the notes, AI question and answer texts
 // (e.g. before sharing the data with someone else).
@@ -21,6 +23,8 @@ import {
   pageRows,
   SECTION_COLUMNS,
   sectionRows,
+  CAMERA_COLUMNS,
+  cameraRows,
 } from "../../../../lib/exportData.js";
 import { fail, serverError } from "../../../../lib/http.js";
 
@@ -64,9 +68,17 @@ export async function GET(request) {
         sectionRows(),
       );
     }
+    if (what === "camera") {
+      const name = sessionId ? `camera-${sessionId}` : `camera-${today()}`;
+      return csvResponse(
+        `${name}.csv`,
+        CAMERA_COLUMNS,
+        cameraRows({ sessionId }),
+      );
+    }
     return fail(
       400,
-      "Add ?what=sessions, ?what=events, ?what=pages or ?what=sections",
+      "Add ?what=sessions, ?what=events, ?what=pages, ?what=sections or ?what=camera",
     );
   } catch (err) {
     return serverError(err, "GET /api/admin/export");

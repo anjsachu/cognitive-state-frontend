@@ -1,7 +1,7 @@
 "use client";
 
 // components/study/tools/SessionsTab.js
-// Download the data for Python, see and check every session,
+// Download the data for Python (also the camera-feature dataset), see and check every session,
 // delete a single test session, or remove everything about one participant.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -23,6 +23,19 @@ function length(s) {
   );
   return minutes < 1 ? "< 1 min" : `${minutes} min`;
 }
+
+// The camera-feature dataset of a session: how much is stored
+function cameraData(s) {
+  if (!s.consent?.cameraFeatures) return "Not stored";
+  const frames = s.cameraFeatureFrames ?? 0;
+  if (frames === 0) return "None yet";
+  const minutes = frames / 600; // 10 frames a second
+  const mb = (s.cameraFeatureBytes ?? 0) / (1024 * 1024);
+  return `${minutes < 1 ? "< 1" : Math.round(minutes)} min, ${mb < 0.1 ? "< 0.1" : mb.toFixed(1)} MB`;
+}
+
+const cameraNote = (deleted) =>
+  deleted.cameraChunks ? `, ${deleted.cameraChunks} camera data chunk(s)` : "";
 
 function status(s) {
   if (s.status === "active") return { kind: "running", text: "Running" };
@@ -148,7 +161,7 @@ export default function SessionsTab({ api }) {
         { method: "DELETE" },
       );
       setNotice({
-        text: `Deleted a session of ${deleted.participantCode} (${deleted.events} events).`,
+        text: `Deleted a session of ${deleted.participantCode} (${deleted.events} events${cameraNote(deleted)}).`,
       });
       setConfirmSession(null);
       await load();
@@ -168,7 +181,7 @@ export default function SessionsTab({ api }) {
         { method: "DELETE" },
       );
       setNotice({
-        text: `Deleted all data of ${deleted.participantCode}: ${deleted.sessions} session(s), ${deleted.events} events.`,
+        text: `Deleted all data of ${deleted.participantCode}: ${deleted.sessions} session(s), ${deleted.events} events${cameraNote(deleted)}.`,
       });
       setRemoveCode("");
       setRemoveTyped("");
@@ -238,6 +251,16 @@ export default function SessionsTab({ api }) {
             ? "Preparing…"
             : "Sections of each session"}
         </button>
+        <button
+          type="button"
+          className="button secondary"
+          disabled={noDownload}
+          onClick={() => download({ what: "camera" }, "camera")}
+          title="The face measurements of the sessions whose participant agreed to store them: camera.py unpacks them"
+        >
+          <Icon name="download" />{" "}
+          {downloading === "camera" ? "Preparing…" : "Camera data"}
+        </button>
       </div>
       <Check
         checked={!withText}
@@ -298,6 +321,7 @@ export default function SessionsTab({ api }) {
                   <th>Status</th>
                   <th>Events</th>
                   <th>Texts</th>
+                  <th>Camera data</th>
                   <th>Data check</th>
                   <th>
                     <span className="srOnly">Actions</span>
@@ -324,6 +348,7 @@ export default function SessionsTab({ api }) {
                       </td>
                       <td className="number">{s.eventCount ?? 0}</td>
                       <td>{s.consent?.storeText ? "Stored" : "Not stored"}</td>
+                      <td>{cameraData(s)}</td>
                       <td>
                         <CheckCell
                           result={checks[s.sessionId]}
@@ -371,6 +396,23 @@ export default function SessionsTab({ api }) {
                                 ? "Preparing…"
                                 : "Events CSV"}
                             </button>
+                            {s.cameraFeatureChunks > 0 && (
+                              <button
+                                type="button"
+                                className="tableLink"
+                                disabled={noDownload}
+                                onClick={() =>
+                                  download(
+                                    { what: "camera", sessionId: s.sessionId },
+                                    `camera-${s.sessionId}`,
+                                  )
+                                }
+                              >
+                                {downloading === `camera-${s.sessionId}`
+                                  ? "Preparing…"
+                                  : "Camera CSV"}
+                              </button>
+                            )}
                             <button
                               type="button"
                               className="dangerLink"
@@ -395,10 +437,10 @@ export default function SessionsTab({ api }) {
         <div>
           <h2>Remove a participant</h2>
           <p>
-            Deletes every session, event and note of one participant, for
-            example when someone withdraws from the study. This can&apos;t be
-            undone. Files you already downloaded are not affected, so delete
-            them there too.
+            Deletes every session, event, note and camera measurement of one
+            participant, for example when someone withdraws from the study. This
+            can&apos;t be undone. Files you already downloaded are not affected,
+            so delete them there too.
           </p>
         </div>
         <div className="dangerControls">

@@ -3,7 +3,7 @@
 //
 //   GET    /api/admin/sessions                        the newest 500 sessions
 //                                                    (first ends sessions left open for hours)
-//   DELETE /api/admin/sessions?sessionId=...         delete one session and its events
+//   DELETE /api/admin/sessions?sessionId=...         delete one session, its events and its camera data
 //   DELETE /api/admin/sessions?participantCode=P001  delete everything about one participant
 
 import { requireAdmin } from "../../../../lib/adminAuth.js";

@@ -1,14 +1,3 @@
-// app/api/admin/materials/route.js
-// Researcher only (needs ADMIN_TOKEN).
-//
-//   GET  /api/admin/materials  → all materials, with the text found on each page and the knowledge test
-//   POST /api/admin/materials  → upload a PDF (multipart form: file, title, materialId, replace)
-//   PUT  /api/admin/materials  → save a lecture's knowledge test: { materialId, quiz: "the test as text" }
-//                                (an empty text removes the test; see lib/quiz.js for how it is written)
-//
-// A session keeps a copy of the test as it was when the session started, so changing a test
-// only affects sessions started afterwards.
-
 import { requireAdmin } from "../../../../lib/adminAuth.js";
 import {
   saveMaterial,

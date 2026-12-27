@@ -1,13 +1,3 @@
-// app/api/admin/materials/map/route.js
-// Researcher only (needs ADMIN_TOKEN). The content map of a lecture (see lib/contentMap.js).
-//
-//   POST   /api/admin/materials/map  { materialId }          → makes the map and the quiz from it
-//                                                             (replaces both; takes up to a minute or two)
-//   DELETE /api/admin/materials/map  { materialId, itemId }  → removes one item from the map
-//
-// Sessions keep a copy of the map and the quiz as they were when they started, so changes here
-// only affect sessions started afterwards.
-
 import { requireAdmin } from "../../../../../lib/adminAuth.js";
 import { checkMaterialId } from "../../../../../lib/materials.js";
 import { makeContentMap, mapSummary } from "../../../../../lib/contentMap.js";
@@ -15,7 +5,7 @@ import { AiError } from "../../../../../lib/ai.js";
 import { getDb, COLLECTIONS } from "../../../../../lib/mongodb.js";
 import { readJson, ok, fail, serverError } from "../../../../../lib/http.js";
 
-export const maxDuration = 300; // seconds, where the host limits how long a request may take
+export const maxDuration = 300;
 
 export async function POST(request) {
   const denied = requireAdmin(request);

@@ -1,9 +1,5 @@
 "use client";
 
-// components/study/TokenDialog.js
-// Asks for the admin token before "Start study" or "Researcher tools".
-// The token is checked with the server and then only kept in memory for the next step.
-
 import { useState } from "react";
 import { verifyToken } from "./tools/adminApi.js";
 import { Field, Icon, useEscape } from "./ui.js";

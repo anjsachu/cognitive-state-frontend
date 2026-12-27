@@ -1,35 +1,5 @@
 "use client";
 
-// components/study/LiveState.js
-// The learner's state right now, in the shared states and classes of lib/labels.json
-// (alertness, engagement, boredom, confusion, frustration, emotion), from whichever sources
-// have something to say:
-//
-//   fusion   the NEURA backend's combination of camera and voice
-//   camera   the camera models
-//   voice    the voice model
-//   text     the AI's labels of the learner's questions (AiChat.js)
-//
-// For each state the first source in SOURCE_ORDER with a fresh estimate wins: with camera and
-// voice on, their fusion (as the backend already does); with only the camera, the camera; with
-// only the microphone, the voice; with neither, the text. Every state the chosen source can't
-// estimate falls through to the next, e.g. confusion from text while voice gives the emotion.
-// An estimate counts as fresh for FRESH_FOR_MS: camera and voice predict all the time, a question
-// label holds until the next question, but at most 5 minutes. Without any: unknown.
-//
-// Recorded: a model_state event with source "live" whenever a state's value or source changes
-// (label = the class or "unknown", basis = the source it came from, confidence as given).
-// Participants see nothing of this; the testing strip shows it.
-//
-// A second, text-only view (the same rules with the text as the only source) is kept for the
-// micro-lessons: with the setting "lesson triggers from: text only" (conditions.lessonSource
-// "text"), they look at that view, so the camera's estimates are recorded but trigger nothing.
-// The text-only view is not recorded separately: its estimates are the text's own model_state events.
-//
-//   <LiveStateProvider> … </LiveStateProvider>   around the workspace
-//   const live = useLiveState();   { engagement: { value, source, at, confidence } | null, ... }
-//   const forLessons = useLessonState(conditions);   the view the lessons use
-
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useLogger } from "./LoggerProvider.js";
 import labelSpec from "../../lib/labels.json";
@@ -45,7 +15,6 @@ export const FRESH_FOR_MS = {
 const MODELS = Object.keys(labelSpec.states);
 const TICK_MS = 1000;
 
-// A predicted class on the camera models' scales (DAiSEE's four levels merged into three)
 export function mergedClass(model, label) {
   const spec = labelSpec.states[model];
   if (!spec || typeof label !== "string") return null;
@@ -55,7 +24,6 @@ export function mergedClass(model, label) {
 
 export const TEXT_ONLY = ["text"];
 
-// From the newest estimate of every source and model: the state now
 export function decideState(latest, now, sources = SOURCE_ORDER) {
   const state = {};
   for (const model of MODELS) {
@@ -84,13 +52,13 @@ const EMPTY_VIEWS = {
 export function LiveStateProvider({ children }) {
   const { session, log, onEvent } = useLogger();
   const [views, setViews] = useState(EMPTY_VIEWS);
-  const latest = useRef(new Map()); // "camera:emotion" → { value, confidence, at }
+  const latest = useRef(new Map());
   const sessionId = session?.sessionId;
 
   useEffect(() => {
     if (!sessionId) return;
     latest.current = new Map();
-    let shown = decideState(latest.current, Date.now()); // what was decided (and recorded) last
+    let shown = decideState(latest.current, Date.now());
     let shownText = decideState(latest.current, Date.now(), TEXT_ONLY);
 
     const decide = () => {
@@ -133,9 +101,9 @@ export function LiveStateProvider({ children }) {
           typeof event.confidence === "number" ? event.confidence : null,
         at: Date.now(),
       });
-      queueMicrotask(decide); // after the event that brought it is fully logged
+      queueMicrotask(decide);
     });
-    const timer = setInterval(decide, TICK_MS); // estimates going stale
+    const timer = setInterval(decide, TICK_MS);
 
     return () => {
       stopListening();
@@ -164,14 +132,13 @@ export function useLessonState(conditions) {
 
 const NAMES = { alertness: "alertness", emotion: "feeling" };
 
-// For the testing strip, e.g. "confused high, frustrated low, feeling neutral (text, 12 s ago)"
 export function describeLiveState(state, now = Date.now()) {
   const known = MODELS.filter((model) => state[model]);
   if (known.length === 0)
     return "unknown (nothing from text, camera or voice yet)";
   const name = (model) =>
     NAMES[model] ?? labelSpec.states[model].cardWord?.toLowerCase() ?? model;
-  const value = (model) => state[model].value.replace(/_/g, " "); // very_high → very high
+  const value = (model) => state[model].value.replace(/_/g, " ");
   const ago = (at) => `${Math.max(0, Math.round((now - at) / 1000))} s ago`;
   const sources = new Set(known.map((model) => state[model].source));
   if (sources.size === 1) {

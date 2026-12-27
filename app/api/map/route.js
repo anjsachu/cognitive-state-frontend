@@ -1,10 +1,3 @@
-// app/api/map/route.js
-// GET /api/map?sessionId=...  → the sections of the session's content map, for following which
-// part of the lecture is on screen (components/study/Reading.js):
-//   { sections: [{ id, title, start: { page, y }, end: { page, y }, words }] | null, version }
-// Only where each section is, never its items: they hold the quiz's answers.
-// The session's own copy of the map is used (made when it started, see app/api/sessions/route.js).
-
 import { connection } from "next/server";
 import { getDb, COLLECTIONS } from "../../../lib/mongodb.js";
 import { ok, fail, serverError } from "../../../lib/http.js";

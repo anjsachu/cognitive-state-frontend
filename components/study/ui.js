@@ -1,11 +1,7 @@
 "use client";
 
-// components/study/ui.js
-// Small building blocks shared by the study page: icons, form fields, checkboxes.
-
 import { useEffect } from "react";
 
-// Joins class names, skipping empty ones: cx("button", open && "active")
 export function cx(...names) {
   return names.filter(Boolean).join(" ");
 }
@@ -120,7 +116,6 @@ export function Icon({ name, size = 18 }) {
   );
 }
 
-// A labelled input: <Field label="Title" help="…"><input … /></Field>
 export function Field({ label, help, children }) {
   return (
     <label className="field">
@@ -131,7 +126,6 @@ export function Field({ label, help, children }) {
   );
 }
 
-// A checkbox with its text: <Check checked={x} onChange={setX}>Text<small>help</small></Check>
 export function Check({ checked, onChange, children, disabled = false }) {
   return (
     <label className={cx("checkRow", disabled && "disabled")}>
@@ -146,7 +140,6 @@ export function Check({ checked, onChange, children, disabled = false }) {
   );
 }
 
-// Calls onEscape when the Escape key is pressed (to close a dialog)
 export function useEscape(onEscape) {
   useEffect(() => {
     if (!onEscape) return;

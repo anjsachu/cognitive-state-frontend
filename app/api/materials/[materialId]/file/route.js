@@ -1,6 +1,3 @@
-// app/api/materials/[materialId]/file/route.js
-// GET /api/materials/lecture-03/file — the PDF itself, for the viewer.
-
 import { Readable } from "node:stream";
 import {
   openMaterialFile,

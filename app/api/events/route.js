@@ -1,12 +1,3 @@
-// app/api/events/route.js
-// POST /api/events — receives a batch of events from the browser logger.
-//
-// Body: { sessionId: "...", events: [ { seq, t, type, ... }, ... ] }
-// Reply: { ok, inserted, duplicates, rejected: [{ seq, error }], maxSeq }
-//
-// Safe to retry: the unique index on (sessionId, seq) turns a re-sent
-// event into a "duplicate" instead of a second copy.
-
 import { getDb, COLLECTIONS } from "../../../lib/mongodb.js";
 import { cleanEvent } from "../../../lib/validate.js";
 import { LIMITS } from "../../../lib/eventSchema.js";
@@ -60,7 +51,7 @@ export async function POST(request) {
       docs.push({
         ...event,
         sessionId: body.sessionId,
-        participantCode: session.participantCode, // makes deleting one person's data a single command
+        participantCode: session.participantCode,
         receivedAt,
       });
     }
@@ -70,7 +61,6 @@ export async function POST(request) {
 
     if (docs.length > 0) {
       try {
-        // ordered: false = keep inserting the rest even if some are duplicates
         const result = await db
           .collection(COLLECTIONS.events)
           .insertMany(docs, { ordered: false });

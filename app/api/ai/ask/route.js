@@ -1,14 +1,3 @@
-// app/api/ai/ask/route.js
-// POST /api/ai/ask — the AI box sends a question, gets an answer back.
-//
-// Body:  { sessionId, question, page, history }
-//          history: the last few messages of this session, [{ role: "you" | "ai", text }]
-// Reply: { ok, answer, model }
-//
-// The question is NOT saved here. The browser records it as an "ai_question" event,
-// so its text is stored only if the learner agreed to text storage.
-// Nothing about the learner is sent to the AI service (see lib/ai.js).
-
 import { getDb, COLLECTIONS } from "../../../../lib/mongodb.js";
 import {
   answerQuestion,
@@ -19,10 +8,9 @@ import {
 import { readJson, ok, fail, serverError } from "../../../../lib/http.js";
 
 const MAX_HISTORY_TEXT = 4000;
-const MAX_PER_MINUTE = 10; // questions per session per minute (protects the AI service's limits)
-const recent = new Map(); // sessionId → times of the questions in the last minute
+const MAX_PER_MINUTE = 10;
+const recent = new Map();
 
-// true if this session may ask now (and counts the question)
 function allowQuestion(sessionId, now) {
   const times = (recent.get(sessionId) ?? []).filter((t) => now - t < 60000);
   if (times.length >= MAX_PER_MINUTE) return false;
@@ -35,7 +23,6 @@ function allowQuestion(sessionId, now) {
   return true;
 }
 
-// Keeps only well-formed messages, cut to a sensible size
 function cleanHistory(history) {
   if (!Array.isArray(history)) return [];
   return history
@@ -90,7 +77,7 @@ export async function POST(request) {
     return ok({ answer, model });
   } catch (err) {
     if (err instanceof AiError) {
-      console.warn(`[ai] ${err.detail}`); // never the question itself
+      console.warn(`[ai] ${err.detail}`);
       return fail(err.status, err.message);
     }
     return serverError(err, "POST /api/ai/ask");

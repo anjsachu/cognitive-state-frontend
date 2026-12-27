@@ -1,10 +1,3 @@
-// app/api/admin/settings/route.js
-// Researcher only (needs ADMIN_TOKEN).
-//
-//   GET /api/admin/settings   → { settings, ai: { connected, model } }
-//   PUT /api/admin/settings   body: any of { showAiBox, showTestTools, checkInMinutes, showStuckButton }
-//                             → { settings }
-
 import { requireAdmin } from "../../../../lib/adminAuth.js";
 import {
   getSettings,

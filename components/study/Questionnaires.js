@@ -1,21 +1,11 @@
 "use client";
 
-// components/study/Questionnaires.js
-// The participant's answers about themselves, for the dataset:
-//   - "About you" at the start (step 2 of "Set up the session"): things that change how someone
-//     types, reads and looks, so a model can take them into account.
-//   - A few questions at the end, after "Yes, end session".
-// QuestionList also shows the knowledge test (KnowledgeTest.js).
-// Both are recorded as one "questionnaire" event (label background or end) with one field per
-// question (see lib/eventSchema.js). Skipping the end questions records label end_skipped.
-
 import { useState } from "react";
 import { cx } from "./ui.js";
 import "./questionnaires.css";
 
 const PREFER_NOT = { value: "prefer_not", label: "Prefer not to say" };
 
-// A scale from 1 to n, with words at both ends
 function scale(n, low, high) {
   return {
     options: Array.from({ length: n }, (_, i) => ({
@@ -144,8 +134,6 @@ export function firstMissing(questions, answers) {
   return questions.find((q) => answers[q.key] === undefined) ?? null;
 }
 
-// The questions, each as a row of choices (stacked: one below the other, for longer answers;
-// an option with muted: true is shown quieter, e.g. "I don't know"). answers: { key: value }
 export function QuestionList({
   questions,
   answers,
@@ -219,9 +207,6 @@ function describeStep(q, option) {
   return String(option.value);
 }
 
-// After "Yes, end session": a few questions, then the session ends (or the knowledge test follows:
-// quizNext). onFinish(answers) with the answers, or onFinish(null) when skipped; onBack returns
-// to the lecture.
 export function EndQuestions({ onFinish, onBack, quizNext = false }) {
   const [answers, setAnswers] = useState({});
   const [missing, setMissing] = useState(null);

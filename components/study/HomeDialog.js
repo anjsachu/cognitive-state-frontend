@@ -1,9 +1,5 @@
 "use client";
 
-// components/study/HomeDialog.js
-// The first thing on the page: start a study session, or open the researcher tools.
-// Both ask for the admin token next.
-
 import { Icon } from "./ui.js";
 
 function EndMessage({ result }) {

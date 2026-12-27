@@ -1,22 +1,10 @@
-// app/api/camera-features/route.js
-// POST /api/camera-features — one chunk of the camera-feature dataset (lib/cameraFeatures.js) from
-// the study page (lib/neura/featureRecorder.js): about 20 s of face measurements, never a picture.
-// The body is the packed chunk as JSON, or the same JSON compressed with gzip (Content-Type
-// application/gzip). Stored compressed in the camera_features collection, one document per chunk:
-//   { sessionId, participantCode, fromT, toT, frames, faceFrames, format, data (gzip), bytes, receivedAt }
-// and the session counts what it has (cameraFeatureChunks, cameraFeatureFrames, cameraFeatureBytes).
-//
-// Refused (403) unless the participant ticked both "Use my camera" and "Also store the face
-// measurements". Accepted while the session runs and up to 5 minutes after it ended (the last
-// chunk can arrive a little late); later: 409. The same chunk twice (a retry) is stored once.
-
 import { gunzipSync, gzipSync } from "node:zlib";
 import { getDb, COLLECTIONS } from "../../../lib/mongodb.js";
 import { MAX_JSON_BYTES, unpackChunk } from "../../../lib/cameraFeatures.js";
 import { ok, fail, serverError } from "../../../lib/http.js";
 
-const MAX_UPLOAD_BYTES = MAX_JSON_BYTES; // a compressed chunk is far smaller
-const MAX_SESSION_BYTES = 40 * 1024 * 1024; // about 10 hours of camera, a safety limit
+const MAX_UPLOAD_BYTES = MAX_JSON_BYTES;
+const MAX_SESSION_BYTES = 40 * 1024 * 1024;
 const LATE_MS = 5 * 60 * 1000;
 const DUPLICATE_KEY = 11000;
 
@@ -86,7 +74,7 @@ export async function POST(request) {
     try {
       await db.collection(COLLECTIONS.cameraFeatures).insertOne({
         sessionId: chunk.sessionId,
-        participantCode: session.participantCode, // makes deleting one person's data a single command
+        participantCode: session.participantCode,
         fromT: chunk.fromT,
         toT: chunk.toT,
         frames: chunk.n,

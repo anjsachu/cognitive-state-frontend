@@ -1,18 +1,5 @@
 "use client";
 
-// components/study/KnowledgeTest.js
-// The lecture's knowledge test: the same questions before reading (pre) and after it (post), so
-// the data shows what each participant learned. Only for lectures that have a test (Researcher
-// tools → Lectures → Knowledge test).
-//
-//   pre   right after the session starts, with the lecture hidden
-//   post  after the questions at the end, before the session ends; the lecture stays closed
-//
-// The server scores the answers (the right answers never come to the browser) and saves the
-// result with the session; it is also recorded as a "quiz" event (label pre, post, pre_skipped
-// or post_skipped) with the score, the number of questions, the "I don't know" answers and
-// every answer (see lib/eventSchema.js). A participant can skip the test.
-
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLogger } from "./LoggerProvider.js";
 import { QuestionList, firstMissing } from "./Questionnaires.js";
@@ -115,7 +102,6 @@ const TEXT = {
   },
 };
 
-// The test as a dialog. onDone(phase) once the answers (or the skip) are saved.
 export function KnowledgeTest({ phase, quiz, onDone }) {
   const { session, log } = useLogger();
   const [answers, setAnswers] = useState({});
@@ -124,7 +110,7 @@ export function KnowledgeTest({ phase, quiz, onDone }) {
   const [error, setError] = useState(null);
   const [confirmSkip, setConfirmSkip] = useState(false);
   const shownAt = useRef(0);
-  const markedShown = useRef(false); // once, also when React runs this twice while developing
+  const markedShown = useRef(false);
   const text = TEXT[phase];
 
   useEffect(() => {

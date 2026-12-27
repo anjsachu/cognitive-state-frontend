@@ -1,9 +1,3 @@
-// app/api/admin/ai-check/route.js
-// Researcher only (needs ADMIN_TOKEN).
-//
-//   POST /api/admin/ai-check  → sends one tiny request to the AI service
-//                               { model, reply, ms } or an error that says what to fix
-
 import { requireAdmin } from "../../../../lib/adminAuth.js";
 import { checkAi, AiError } from "../../../../lib/ai.js";
 import { ok, fail, serverError } from "../../../../lib/http.js";

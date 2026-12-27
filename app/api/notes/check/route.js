@@ -1,23 +1,3 @@
-// app/api/notes/check/route.js
-// POST /api/notes/check — the notes check (step 2b). The browser sends the learner's notes as
-// pieces every 30 s while they change (components/study/NotesCheck.js); this places each piece in
-// a section of the session's content map, measures how much is copied from the lecture, and for
-// the pieces marked "check" asks the AI whether they are correct (see lib/notesCheck.js).
-//
-// Body:  { sessionId, pieces: [{ id: "p1a2b3c4d", text, check: true|false, typedSectionId }] }
-// Reply: { ok, mapped: false }   (the session's lecture has no content map: nothing to compare with)
-//        { ok, mapped: true, ai, model,
-//          pieces: [{ id, sectionId, match, copiedShare, words, verdict, reason }],
-//          coverage: { sections: [...], sectionsCovered, keyIdeas, keyIdeasCovered, unplaced } }
-//   verdict (only for pieces marked "check"): correct | partly | wrong | unclear | not_checked,
-//   or null = ask again at the next look (the AI didn't answer, or too many notes at once)
-//   ai: on | off (switched off in Settings) | test (no AI set up) | limit (the session's AI
-//   requests are used up) | error (the AI didn't answer this time)
-//
-// Nothing is stored here. The browser records the results as notes_check events, the notes'
-// text and the reasons only with text consent. Only the number of AI requests is kept with the
-// session (notesAiCalls), for the limit.
-
 import { getDb, COLLECTIONS } from "../../../../lib/mongodb.js";
 import { AiError, aiStatus } from "../../../../lib/ai.js";
 import {
@@ -32,9 +12,8 @@ import { readJson, ok, fail, serverError } from "../../../../lib/http.js";
 const MAX_PIECES = 300;
 const MAX_PIECE_CHARS = 3000;
 const MAX_TOTAL_CHARS = 150000;
-const MAX_PER_MINUTE = 8; // requests per session per minute (normally 2)
-const recent = new Map(); // sessionId → times of the requests in the last minute
-
+const MAX_PER_MINUTE = 8;
+const recent = new Map();
 function allow(sessionId, now) {
   const times = (recent.get(sessionId) ?? []).filter((t) => now - t < 60000);
   if (times.length >= MAX_PER_MINUTE) return false;
@@ -47,7 +26,6 @@ function allow(sessionId, now) {
   return true;
 }
 
-// Checks what the browser sent → { sessionId, pieces } or { error }
 function checkBody(body) {
   if (typeof body?.sessionId !== "string" || body.sessionId.length > 100)
     return { error: "sessionId is required" };
@@ -124,9 +102,8 @@ export async function POST(request) {
     const index = lectureIndex(session.materialId, material.pages ?? [], map);
     const { results, coverage } = placeNotes(index, pieces);
 
-    // ----- the AI's verdicts for the pieces asked about -----
     const asked = pieces.filter((p) => p.check);
-    const verdicts = new Map(); // id → { verdict, reason } | null (ask again)
+    const verdicts = new Map();
     let ai = "on";
     let model = null;
     if (session.conditions?.checkNotes === false) ai = "off";

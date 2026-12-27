@@ -1,16 +1,5 @@
 "use client";
 
-// components/study/SetupDialog.js
-// "Set up the session": after the researcher entered the admin token, the participant
-//   1. fills in their code, the lecture, the keyboard type and what they agree to, then
-//   2. answers a few questions about themselves ("About you", see Questionnaires.js).
-// The session starts after step 2; the answers are its first recorded event.
-//
-// In step 1 the researcher can also upload a PDF for this session: it is saved like any lecture,
-// its content map and quiz are made (lib/contentMap.js), and it is chosen. Only the size of the
-// map is shown here, never its items: they hold the quiz's answers and the participant sees this
-// screen. Researcher tools → Lectures shows the whole map.
-
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLogger } from "./LoggerProvider.js";
 import {
@@ -29,11 +18,10 @@ import "./contentmap.css";
 
 const NO_MATERIAL = "none";
 
-// "Upload a PDF for this session": upload, then make the content map and the quiz
 function SessionUpload({ api, onReady, onCancel, onBusy }) {
   const [file, setFile] = useState(null);
   const [title, setTitle] = useState("");
-  const [stage, setStage] = useState("choose"); // choose | uploading | mapping | failed
+  const [stage, setStage] = useState("choose");
   const [saved, setSaved] = useState(null);
   const [error, setError] = useState(null);
   const seconds = useSeconds(stage === "mapping");
@@ -41,7 +29,7 @@ function SessionUpload({ api, onReady, onCancel, onBusy }) {
   useEffect(() => {
     onBusy(stage === "uploading" || stage === "mapping");
   }, [stage, onBusy]);
-  useEffect(() => () => onBusy(false), [onBusy]); // closed (ready or cancelled): no longer busy
+  useEffect(() => () => onBusy(false), [onBusy]);
 
   async function map(material) {
     setStage("mapping");
@@ -176,11 +164,11 @@ function SessionUpload({ api, onReady, onCancel, onBusy }) {
 
 export default function SetupDialog({ adminToken, onStarted, onBack }) {
   const { begin, log } = useLogger();
-  const [step, setStep] = useState("form"); // form | about
+  const [step, setStep] = useState("form");
   const [background, setBackground] = useState({});
   const [missing, setMissing] = useState(null);
   const [participantCode, setParticipantCode] = useState("");
-  const [materials, setMaterials] = useState(null); // null = still loading
+  const [materials, setMaterials] = useState(null);
   const [materialId, setMaterialId] = useState(NO_MATERIAL);
   const [keyboardType, setKeyboardType] = useState("laptop");
   const [consent, setConsent] = useState({
@@ -193,7 +181,7 @@ export default function SetupDialog({ adminToken, onStarted, onBack }) {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
-  const [preparing, setPreparing] = useState(false); // a PDF for this session is being uploaded or mapped
+  const [preparing, setPreparing] = useState(false);
   const [ready, setReady] = useState(null);
   const api = useMemo(() => createAdminApi(adminToken), [adminToken]);
   useEscape(
@@ -204,7 +192,6 @@ export default function SetupDialog({ adminToken, onStarted, onBack }) {
         : onBack,
   );
 
-  // Without the camera there are no face measurements to store
   const agree = (key) => (value) =>
     setConsent((c) => ({
       ...c,
@@ -212,7 +199,6 @@ export default function SetupDialog({ adminToken, onStarted, onBack }) {
       ...(key === "camera" && !value ? { cameraFeatures: false } : {}),
     }));
 
-  // The lectures a researcher has uploaded; choose: the one to choose afterwards
   const loadMaterials = useCallback(async (choose = null) => {
     try {
       const data = await (await fetch("/api/materials")).json();
@@ -237,7 +223,6 @@ export default function SetupDialog({ adminToken, onStarted, onBack }) {
   const code = participantCode.trim().toUpperCase();
   const chosen = materials?.find((m) => m.materialId === materialId) ?? null;
 
-  // Step 1 → step 2
   function onNext(e) {
     e.preventDefault();
     setError(null);
@@ -251,7 +236,6 @@ export default function SetupDialog({ adminToken, onStarted, onBack }) {
     setStep("about");
   }
 
-  // Step 2: start the session, then record the answers
   async function onStart(e) {
     e.preventDefault();
     setError(null);

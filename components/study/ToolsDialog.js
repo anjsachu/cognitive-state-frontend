@@ -1,9 +1,5 @@
 "use client";
 
-// components/study/ToolsDialog.js
-// Researcher tools, opened from the home dialog after the admin token was checked.
-// Three tabs: Lectures, Sessions and data, Settings.
-
 import { useEffect, useMemo, useState } from "react";
 import { createAdminApi } from "./tools/adminApi.js";
 import LecturesTab from "./tools/LecturesTab.js";
@@ -22,7 +18,6 @@ export default function ToolsDialog({ adminToken, onClose }) {
   const [settings, setSettings] = useState(null);
   useEscape(onClose);
 
-  // If the server stops accepting the token (e.g. it was changed), go back home
   const api = useMemo(
     () => createAdminApi(adminToken, onClose),
     [adminToken, onClose],

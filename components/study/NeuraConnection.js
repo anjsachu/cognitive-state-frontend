@@ -1,29 +1,5 @@
 "use client";
 
-// components/study/NeuraConnection.js
-// Connects the study page to the NEURA backend (the camera and voice models) while the camera or
-// microphone is on. It uses the streams MediaControls.js already has (no second camera request):
-//   camera on      face tracking in the browser (lib/neura/faceTracker.js) -> face measurements and
-//                  face pictures to the backend -> alertness, engagement, boredom, confusion,
-//                  frustration and face emotion
-//   microphone on  spoken sentences (lib/neura/microphone.js) -> voice emotion
-//   both on        also the backend's combined emotion
-// Every prediction goes to ModelStates.js, which records it (model_state) and feeds the live state.
-// Only predictions are recorded, never pictures or sound, and the backend is asked to record
-// nothing (see lib/neura/link.js). If the participant also ticked "Also store the face
-// measurements" (consent.cameraFeatures), lib/neura/featureRecorder.js stores the face measurements
-// the camera models use, 10 a second while face tracking runs (the camera-feature dataset).
-//
-// Where the backend is: NEXT_PUBLIC_BACKEND_WS in .env.local (the same setting as the dashboard),
-// e.g. ws://localhost:8000/ws/session on the study computer (the default) or
-// wss://<your-space>.hf.space/ws/session. NEXT_PUBLIC_BACKEND_KEY must match the backend's
-// ACCESS_KEY, if it has one. The backend's ALLOWED_ORIGINS must include this app's address.
-//
-// Recorded as markers: neura_connected, neura_calibrated (the camera models are calibrated, about
-// 3 minutes after the start), neura_lost, neura_unreachable, neura_refused, face_tracking_failed,
-// microphone_failed, camera_features_refused, camera_features_dropped. The testing strip shows the
-// status (useNeuraStatus).
-
 import { useEffect, useSyncExternalStore } from "react";
 import { useLogger } from "./LoggerProvider.js";
 import { MEDIA_EVENT } from "./MediaControls.js";

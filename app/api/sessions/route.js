@@ -1,9 +1,3 @@
-// app/api/sessions/route.js
-// POST /api/sessions — starts a session and returns its sessionId.
-// Only a researcher can start one: the request needs the admin token (x-admin-token header).
-// If the lecture has a knowledge test and a content map, the session keeps a copy of both
-// (see app/api/quiz/route.js and lib/contentMap.js).
-
 import { randomUUID } from "node:crypto";
 import { getDb, COLLECTIONS } from "../../../lib/mongodb.js";
 import { validateSessionStart } from "../../../lib/validate.js";

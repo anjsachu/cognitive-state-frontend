@@ -1,37 +1,5 @@
 "use client";
 
-// components/study/NotesCheck.js
-// Checks the learner's notes against the lecture while they work (step 2b):
-//
-//   every tickSeconds (30 s), when the notes changed, they are split into pieces (one per line,
-//   lib/notesPieces.js) and sent to /api/notes/check, which places each piece in a section of the
-//   content map and measures how much of it is copied word for word from the lecture
-//   a piece that stayed the same for one look (so 30 to 60 s after the learner stopped changing
-//   it) is checked once: the AI says whether it is correct, partly correct, wrong or unclear
-//   compared with its section's text (or "not_checked" without an AI, with the check switched
-//   off, or when the session's AI requests are used up)
-//   when the learner ends the session, every piece not checked yet is checked straight away
-//   (the session stays open for the last questions and the quiz while that happens)
-//
-// Recorded (notes_check events):
-//   label "piece"    once per new piece: noteId, sectionId (where its words show it belongs),
-//                    typedSectionId (the section on screen when it was typed), placedBy ("words",
-//                    or "screen": its words don't show its section, so it was judged against
-//                    typedSectionId), match, words, copiedShare, verdict, modelVersion; the piece's
-//                    text and the AI's reason only with text consent
-//   label "summary"  whenever the notes as a whole change: notePieces, sectionsCovered,
-//                    keyIdeasCovered, keyIdeasTotal, notesWrong, notesPartly, copiedShare
-// Participants see nothing of this; the testing strip shows it.
-//
-//   <NotesCheckProvider finishing={...}> … </NotesCheckProvider>   around the workspace
-//   const notes = useNotesCheck();
-//     { mapped, ai, summary: { notes, sectionsCovered, checked, wrong, partly, copiedShare,
-//       keyIdeas, keyIdeasCovered }, problems: [{ sectionId, number, title, wrong, partly, at }],
-//       gaps: { s3: [0, 2], ... } }
-//   problems: the sections the notes got wrong or partly wrong, newest first (for the lessons)
-//   gaps: per section, the key ideas (positions in the content map) the notes don't mention yet
-//         (for "missing from your notes", Lessons.js)
-
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useLogger } from "./LoggerProvider.js";
 import { getNotesText } from "../../lib/client/notes.js";
@@ -51,7 +19,6 @@ function load(sessionId) {
   }
 }
 
-// The notes as they are now: what the testing strip shows and step 3 will use
 function summarise(results, verdicts, coverage) {
   const verdictOf = (r) => verdicts.get(r.id)?.verdict ?? null;
   const words = results.reduce((sum, r) => sum + r.words, 0);
@@ -103,14 +70,14 @@ export function NotesCheckProvider({ finishing = false, children }) {
   useEffect(() => {
     if (!sessionId) return;
     const stored = load(sessionId);
-    const verdicts = new Map(Object.entries(stored.verdicts ?? {})); // pieceId → { verdict, at }
-    const typedIn = new Map(Object.entries(stored.typedIn ?? {})); // pieceId → section on screen when typed
+    const verdicts = new Map(Object.entries(stored.verdicts ?? {}));
+    const typedIn = new Map(Object.entries(stored.typedIn ?? {}));
     let lastSummary = stored.lastSummary ?? null;
     let lastEditSection = null;
-    let seenBefore = new Set(); // the pieces at the last look
+    let seenBefore = new Set();
     let lastSent = null;
     let busy = false;
-    let again = false; // "End session" came while a look was under way: look again right after it
+    let again = false;
     let stopped = false;
     let timer = null;
 
@@ -124,12 +91,9 @@ export function NotesCheckProvider({ finishing = false, children }) {
             lastSummary,
           }),
         );
-      } catch {
-        // storage full or blocked: pieces may be checked again after a reload
-      }
+      } catch {}
     };
 
-    // the section on screen at the last change of the notes
     const stopListening = onEvent((event) => {
       if (event.type === "edit" && event.target === "notes")
         lastEditSection = event.sectionId ?? getCurrentSection();
@@ -158,7 +122,7 @@ export function NotesCheckProvider({ finishing = false, children }) {
       );
       seenBefore = new Set(pieces.map((p) => p.id));
       const key = pieces.map((p) => p.id).join(",");
-      if (key === lastSent && toCheck.size === 0) return; // nothing new
+      if (key === lastSent && toCheck.size === 0) return;
 
       busy = true;
       try {
@@ -178,17 +142,17 @@ export function NotesCheckProvider({ finishing = false, children }) {
           }),
         });
         const data = await res.json().catch(() => null);
-        if (stopped || !res.ok || !data?.ok) return; // try again at the next look
+        if (stopped || !res.ok || !data?.ok) return;
         lastSent = key;
         if (!data.mapped) {
-          clearInterval(timer); // no content map: nothing to compare the notes with
+          clearInterval(timer);
           setState({ ...EMPTY, mapped: false });
           return;
         }
 
         const byId = new Map(pieces.map((p) => [p.id, p]));
         for (const r of data.pieces) {
-          if (typeof r.verdict !== "string" || verdicts.has(r.id)) continue; // null: ask again next time
+          if (typeof r.verdict !== "string" || verdicts.has(r.id)) continue;
           verdicts.set(r.id, { verdict: r.verdict, at: Date.now() });
           const fields = {
             target: "notes",
@@ -235,7 +199,6 @@ export function NotesCheckProvider({ finishing = false, children }) {
         save();
         setState({ mapped: true, ai: data.ai, summary, problems, gaps });
       } catch {
-        // offline for a moment: the next look tries again
       } finally {
         busy = false;
         if (again) {
@@ -251,9 +214,7 @@ export function NotesCheckProvider({ finishing = false, children }) {
       stopped = true;
       try {
         localStorage.removeItem(storeKey(sessionId));
-      } catch {
-        // nothing to remove
-      }
+      } catch {}
     });
 
     return () => {
@@ -266,7 +227,6 @@ export function NotesCheckProvider({ finishing = false, children }) {
     };
   }, [sessionId, storeText, log, onEvent, registerBeforeEnd]);
 
-  // "End session": check every piece that isn't checked yet, now
   useEffect(() => {
     if (finishing) runRef.current?.();
   }, [finishing]);
@@ -289,7 +249,6 @@ const AI_NOTES = {
   error: " (the AI didn't answer, trying again)",
 };
 
-// For the testing strip, e.g. "4 notes on 3 sections, 3 checked, 1 wrong (2. Summary), 25 % copied"
 export function describeNotes({ mapped, ai, summary, problems }) {
   if (mapped === false) return "no content map for this lecture";
   if (!summary) return "nothing checked yet";

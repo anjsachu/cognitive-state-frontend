@@ -1,22 +1,10 @@
-// app/api/ai/label/route.js
-// POST /api/ai/label — the AI box sends each question here as well (alongside /api/ai/ask), to get
-// the AI's labels for the live state: engagement, boredom, confusion, frustration (0-3), the emotion,
-// the kind of question and the level of thinking (see lib/questionLabel.js).
-//
-// Body:  { sessionId, question, previous }   previous: the learner's previous question, or null
-// Reply: { ok, labels: { engagement, boredom, confusion, frustration, emotion, kind, bloom }, model }
-//
-// Nothing is saved here and nothing about the learner goes to the AI service. The browser
-// records the labels as model_state events (source "text"), never the question unless the
-// learner agreed to text storage.
-
 import { getDb, COLLECTIONS } from "../../../../lib/mongodb.js";
 import { AiError, MAX_QUESTION_LENGTH } from "../../../../lib/ai.js";
 import { labelQuestion } from "../../../../lib/questionLabel.js";
 import { readJson, ok, fail, serverError } from "../../../../lib/http.js";
 
-const MAX_PER_MINUTE = 10; // labels per session per minute, like the questions
-const recent = new Map(); // sessionId → times of the labels in the last minute
+const MAX_PER_MINUTE = 10;
+const recent = new Map();
 
 function allowLabel(sessionId, now) {
   const times = (recent.get(sessionId) ?? []).filter((t) => now - t < 60000);
@@ -67,7 +55,7 @@ export async function POST(request) {
     return ok({ labels, model });
   } catch (err) {
     if (err instanceof AiError) {
-      console.warn(`[ai label] ${err.detail}`); // never the question itself
+      console.warn(`[ai label] ${err.detail}`);
       return fail(err.status, err.message);
     }
     return serverError(err, "POST /api/ai/label");

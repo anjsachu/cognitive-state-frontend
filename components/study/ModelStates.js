@@ -1,55 +1,21 @@
 "use client";
 
-// components/study/ModelStates.js
-// Records what the camera and voice models predict, on the same clock as everything else,
-// so the dataset holds the text behaviour, the participant's own answers and the models'
-// predictions side by side. Only the predictions are recorded, never a picture or sound.
-//
-// Any code on the study page that gets a prediction (e.g. from the NEURA backend) sends it
-// as a browser event:
-//
-//   window.dispatchEvent(new CustomEvent("neura:prediction", { detail: {
-//     source: "camera",              // camera | voice | fusion | text
-//     model: "alertness",            // alertness | engagement | boredom | confusion | frustration | emotion
-//     label: "drowsy",               // the predicted class (see lib/labels.json)
-//     probs: { alert: 0.1, low_vigilant: 0.08, drowsy: 0.82 },   // optional: every class
-//     confidence: 0.82,              // optional: taken from probs if left out
-//     modelVersion: "uta-rldd-2026-11",                          // optional
-//     latencyMs: 140,                // optional: how long the prediction took
-//     modelScore: 62.5,              // optional: the model's own score from 0 to 100 (the engagement
-//                                    //   model's states arrive as one: the expected level)
-//     chatId: "a1b2c3d4",            // optional: the AI question it belongs to (text labels)
-//   }}));
-//
-// Sources: camera and voice (the NEURA models, sent by NeuraConnection.js), fusion (their combination
-// from the backend) and text (the AI's labels of the learner's questions, sent by AiChat.js).
-// LiveState.js turns them into one live state and records it with source "live".
-//
-// One model with several outputs (like the engagement model) sends one event per output.
-// Each prediction is recorded as a model_state event (see lib/eventSchema.js). At most one per
-// second for each source and model is kept, so a fast model doesn't flood the data.
-// Camera predictions are only recorded if the participant agreed to the camera, voice
-// predictions only with the microphone agreement, fusion with either; text labels come with
-// the agreement to record how they work, which every session has.
-
 import { useEffect, useRef } from "react";
 import { useLogger } from "./LoggerProvider.js";
 import labelSpec from "../../lib/labels.json";
 
 export const PREDICTION_EVENT = "neura:prediction";
 export const SOURCES = ["camera", "voice", "fusion", "text"];
-// The classes each model may predict, from lib/labels.json (the one shared list). The engagement
-// model may use DAiSEE's four levels or the three it was trained on (engagement: low / high /
-// very_high; the others: none / low / high): both are accepted, the analysis merges them.
+
 export const LABELS = Object.fromEntries(
   Object.entries(labelSpec.states).map(([model, spec]) => [
     model,
     [...new Set([...spec.classes, ...Object.keys(spec.fromLevel ?? {})])],
   ]),
 );
-// Other names models often use for the same class (also from lib/labels.json)
+
 const ALIASES = labelSpec.aliases.names;
-const MIN_GAP_MS = 1000; // at most one prediction per second for each source and model
+const MIN_GAP_MS = 1000;
 const NEEDS_CONSENT = {
   camera: ["camera"],
   voice: ["mic"],
@@ -130,14 +96,13 @@ export function cleanPrediction(detail) {
   return { fields };
 }
 
-// Sends a prediction from code inside the app (code outside React can dispatch the event itself)
 export function sendPrediction(detail) {
   window.dispatchEvent(new CustomEvent(PREDICTION_EVENT, { detail }));
 }
 
 export default function ModelStates() {
   const { session, log } = useLogger();
-  const lastLogged = useRef(new Map()); // "camera:emotion" -> performance.now()
+  const lastLogged = useRef(new Map());
   const warned = useRef(new Set());
 
   useEffect(() => {
@@ -172,7 +137,6 @@ export default function ModelStates() {
   return null;
 }
 
-// Made-up predictions for the testing strip's "Send test predictions" button
 export function sendTestPredictions() {
   const pick = (list) => list[Math.floor(Math.random() * list.length)];
   const spread = (classes, label) => {

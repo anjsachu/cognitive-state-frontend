@@ -1,17 +1,5 @@
 "use client";
 
-// components/study/ContentMap.js
-// The content map of a lecture, for researchers (see lib/contentMap.js): make it, see its sections
-// with their key ideas and items, and remove items that aren't good.
-//
-//   <ContentMapPanel material={m} api={api} onChanged={reload} />   Researcher tools → Lectures
-//   makeContentMap(api, materialId)                                  makes it; resolves to the reply
-//   useSeconds(running)                                              seconds since running became true
-//   describeMap(summary)                                             "13 sections, 27 items and a quiz of 9 questions"
-//
-// The map holds the quiz with its right answers, so it is only shown in the Researcher tools,
-// never where a participant can see it (the session set-up only shows how big it is).
-
 import { useEffect, useState } from "react";
 import { Icon } from "./ui.js";
 import "./contentmap.css";

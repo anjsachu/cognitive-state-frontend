@@ -1,14 +1,5 @@
 "use client";
 
-// components/study/NotesEditor.js
-// The notes box. Typing is recorded by lib/client/typingLogger.js
-// (keys as categories only, edits, pastes with their source, copies, selections, focus).
-// On top of that, this box:
-// - takes a snapshot of the whole text at the start, every 30 seconds and at the end
-//   (the text itself only with text consent)
-// - keeps the notes in this browser, so a page reload doesn't lose them
-// - lets the notes check read them (lib/client/notes.js, components/study/NotesCheck.js)
-
 import { useEffect, useRef } from "react";
 import { useLogger } from "./LoggerProvider.js";
 import { attachTypingLogger } from "../../lib/client/typingLogger.js";
@@ -32,17 +23,14 @@ export default function NotesEditor({ placeholder = "Take your notes here…" })
     let typing = null;
     let lastSnapshotText = null;
     let saveTimer = null;
-    let ended = false; // after "End session" the notes are no longer kept in the browser
+    let ended = false;
 
-    // ----- keep the notes in this browser -----
     const saveNow = () => {
       clearTimeout(saveTimer);
       if (ended || !typing) return;
       try {
         localStorage.setItem(notesKey(session.sessionId), typing.getText());
-      } catch {
-        // storage full or blocked: the notes are still on screen
-      }
+      } catch {}
     };
     const saveSoon = () => {
       clearTimeout(saveTimer);
@@ -63,10 +51,9 @@ export default function NotesEditor({ placeholder = "Take your notes here…" })
     });
     setNotesReader(() => typing.getText());
 
-    // ----- snapshots -----
     const snapshot = (reason) => {
       const text = typing.getText();
-      if (reason === "timer" && text === lastSnapshotText) return; // nothing changed
+      if (reason === "timer" && text === lastSnapshotText) return;
       const fields = withPage({
         target: "notes",
         docLen: text.length,
@@ -76,7 +63,7 @@ export default function NotesEditor({ placeholder = "Take your notes here…" })
       log("snapshot", fields);
       lastSnapshotText = text;
     };
-    snapshot("start"); // the starting point for rebuilding the notes from the edits
+    snapshot("start");
 
     const snapshotTimer = setInterval(
       () => snapshot("timer"),
@@ -87,10 +74,8 @@ export default function NotesEditor({ placeholder = "Take your notes here…" })
       ended = true;
       clearTimeout(saveTimer);
       try {
-        localStorage.removeItem(notesKey(session.sessionId)); // don't leave notes on a shared computer
-      } catch {
-        // nothing to remove
-      }
+        localStorage.removeItem(notesKey(session.sessionId));
+      } catch {}
     });
 
     box.addEventListener("blur", saveNow);

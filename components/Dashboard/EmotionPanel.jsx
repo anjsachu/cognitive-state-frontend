@@ -1,9 +1,5 @@
 import { emotionLabels } from "@/lib/mock-data";
 
-/**
- * emotions: { face, voice, combined }, each a map of emotion -> percent, or null.
- * voiceWeight: how much the last spoken sentence still counts (0 to 1).
- */
 export default function EmotionPanel({
   emotions,
   voiceWeight = 0,

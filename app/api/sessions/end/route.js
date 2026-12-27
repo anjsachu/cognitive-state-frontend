@@ -1,7 +1,3 @@
-// app/api/sessions/end/route.js
-// POST /api/sessions/end — marks a session as finished.
-// Also works with navigator.sendBeacon when the tab closes.
-
 import { getDb, COLLECTIONS } from "../../../../lib/mongodb.js";
 import { readJson, ok, fail, serverError } from "../../../../lib/http.js";
 

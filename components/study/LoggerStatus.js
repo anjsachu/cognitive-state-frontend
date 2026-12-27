@@ -1,9 +1,5 @@
 "use client";
 
-// components/study/LoggerStatus.js
-// The testing strip under the top bar: what the logger is doing right now.
-// Shown only while "Show the testing strip" is on (Researcher tools → Settings).
-
 import { useLogger, useLoggerStatus } from "./LoggerProvider.js";
 import { SHOW_CHECK_IN_NOW } from "./CheckIns.js";
 import { useAttention, describeAttention } from "./Attention.js";
@@ -22,7 +18,7 @@ import { nowEpochMs } from "../../lib/client/clock.js";
 
 export default function LoggerStatus() {
   const { session, log } = useLogger();
-  const status = useLoggerStatus(); // changes every second, so the times below stay current
+  const status = useLoggerStatus();
   const attention = useAttention();
   const live = useLiveState();
   const reading = useReading();

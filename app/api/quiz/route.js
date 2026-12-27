@@ -1,17 +1,3 @@
-// app/api/quiz/route.js
-// The knowledge test of a running session: before reading (pre) and after it (post).
-// The session's own copy of the test is used (made when it started, see app/api/sessions/route.js).
-//
-//   GET  /api/quiz?sessionId=...  → { quiz: { version, questions without the right answers } | null,
-//                                      done: { pre, post } }
-//   POST /api/quiz  { sessionId, phase: "pre" | "post", version, answers: { "1": 0, "2": "dk", ... }, ms }
-//                   or { sessionId, phase, version, skipped: true }
-//                 → { result: { phase, version, score, total, dontKnow, answers, skipped } }
-//
-// The server scores the answers, so the right answers never reach the browser. The result is
-// saved with the session (quizPre, quizPost); the browser records it as a "quiz" event too.
-// Sending the same phase again returns the saved result (alreadyDone), so a retry is harmless.
-
 import { connection } from "next/server";
 import { getDb, COLLECTIONS } from "../../../lib/mongodb.js";
 import { publicQuiz, scoreQuiz, PHASES } from "../../../lib/quiz.js";

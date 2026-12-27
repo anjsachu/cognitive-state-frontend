@@ -1,29 +1,5 @@
 "use client";
 
-// components/study/Reading.js
-// Which part of the lecture the learner is reading, live, by section of the content map
-// (lib/contentMap.js), from what the PDF viewer reports to be on screen (view events):
-//
-//   current section   the section in the middle of the screen, once it has stayed there for
-//                     minStaySeconds (so sections that only flash by while scrolling don't count)
-//   time per section  each second the learner is on the lecture counts for the sections on screen,
-//                     split by how much of the screen each one fills. Only while the study tab is
-//                     visible and in front, the attention estimate is "active" (Attention.js), and
-//                     the lecture isn't covered (paused: the questions and the quiz at the end)
-//   read / skimmed    on screen for at least readShare of the time it takes to read at
-//                     wordsPerMinute: read; less: skimmed; under minSeenSeconds: not seen
-//   came back         the current section became one that had been left before, further up
-//
-// The rules are in lib/reading.json, which reading.py and features.py read too, so the analysis
-// works the time out the same way (from the view events and the exported section map).
-// Recorded: a "section" event whenever the current section changes (sectionId, returned).
-// The current section is also added to questions, check-ins and notes snapshots (withPage).
-// Participants see nothing of this; the testing strip shows it.
-//
-//   <ReadingProvider paused={...}> … </ReadingProvider>   inside <AttentionProvider>
-//   const reading = useReading();
-//     { sections, current, onCurrent, seconds: { s1: 12, ... }, returns: { s2: 1 } }
-
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useLogger } from "./LoggerProvider.js";
 import { useAttention } from "./Attention.js";
@@ -32,10 +8,8 @@ import rules from "../../lib/reading.json";
 
 const TICK_MS = 1000;
 
-// A position in the lecture as one number: page 3 at 40 % → 2.4
 export const docPos = ({ page, y }) => page - 1 + y;
 
-// How much of the screen each section fills: { s2: 0.7, s3: 0.3 }
 export function sharesOf(sections, view) {
   const top = docPos(view.from);
   const bottom = docPos(view.to);
@@ -51,7 +25,6 @@ export function sharesOf(sections, view) {
   return shares;
 }
 
-// The section at a position (the last one past its end)
 export function sectionAt(sections, position) {
   let found = sections[0] ?? null;
   for (const section of sections) {
@@ -90,7 +63,6 @@ export function ReadingProvider({ paused = false, children }) {
   attentionRef.current = attention;
   const sessionId = session?.sessionId;
 
-  // The session's sections (only where they are, not their items)
   useEffect(() => {
     if (!sessionId) return;
     let cancelled = false;
@@ -103,7 +75,6 @@ export function ReadingProvider({ paused = false, children }) {
     };
   }, [sessionId]);
 
-  // What the PDF viewer says is on screen
   useEffect(
     () =>
       onEvent((event) => {
@@ -123,7 +94,7 @@ export function ReadingProvider({ paused = false, children }) {
     const visited = new Set();
     let current = null;
     let onCurrent = 0;
-    let candidate = null; // { id, since }
+    let candidate = null;
     let furthest = -1;
     const index = new Map(sections.map((s, i) => [s.id, i]));
 
@@ -132,7 +103,6 @@ export function ReadingProvider({ paused = false, children }) {
       if (!shown) return;
       const now = Date.now();
 
-      // the current section: the middle of the screen, once it stays there
       if (!pausedRef.current) {
         const middle = sectionAt(
           sections,
@@ -158,7 +128,6 @@ export function ReadingProvider({ paused = false, children }) {
         }
       }
 
-      // the time: only while the learner is on the lecture
       const onPage =
         document.visibilityState === "visible" && document.hasFocus();
       if (!pausedRef.current && onPage && attentionRef.current === "active") {
@@ -198,7 +167,6 @@ const duration = (s) =>
     ? `${Math.round(s)} s`
     : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`;
 
-// For the testing strip, e.g. "2. Summary (1 min 20 s on screen, read)"
 export function describeReading({ sections, current, seconds }) {
   if (sections === null) return "no content map";
   if (sections.length === 0) return "no content map for this lecture";

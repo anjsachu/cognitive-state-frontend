@@ -1,17 +1,3 @@
-// app/api/admin/export/route.js
-// Researcher only (needs ADMIN_TOKEN). Downloads the data as CSV files for Python.
-//
-//   GET /api/admin/export?what=sessions                 one row per session
-//   GET /api/admin/export?what=events                   all events of all sessions
-//   GET /api/admin/export?what=events&sessionId=...     the events of one session
-//   GET /api/admin/export?what=pages                    the text of every lecture page
-//   GET /api/admin/export?what=sections                 the sections of each session's content map
-//   GET /api/admin/export?what=camera                   the camera-feature dataset (analysis/camera.py)
-//   GET /api/admin/export?what=camera&sessionId=...     the camera data of one session
-//
-// Add &text=no to leave out the notes, AI question and answer texts
-// (e.g. before sharing the data with someone else).
-
 import { requireAdmin } from "../../../../lib/adminAuth.js";
 import { csvResponse } from "../../../../lib/csv.js";
 import {

@@ -1,12 +1,5 @@
 "use client";
 
-// components/study/PageTracker.js
-// Logs what happens on the page as a whole:
-// - the learner leaves or comes back to the browser window
-// - mouse movement and clicks, added up once per second
-// (Switching tabs is logged by the EventLogger itself, so it is never lost when a tab closes.)
-// Renders nothing.
-
 import { useEffect } from "react";
 import { useLogger } from "./LoggerProvider.js";
 

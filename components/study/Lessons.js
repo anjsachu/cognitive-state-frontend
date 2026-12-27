@@ -1,53 +1,5 @@
 "use client";
 
-// components/study/Lessons.js
-// Micro-lessons and the adaptive break. Notices the moments a short lesson or a break might help,
-// asks the server whether to show one (app/api/lessons/route.js; the rules and the lesson kinds are
-// in lib/lessons.js), and shows it in a card at the bottom right.
-//
-//   stuck       "I'm stuck" was pressed (always a lesson)
-//   wrong_note  the notes check judged a new note wrong or partly correct (NotesCheck.js)
-//   confused    the live state says confusion or frustration is high (looked at every 15 s)
-//   disengaged  the live state says boredom is high or engagement low (every 15 s), or the
-//               learner moved on from a section after less than a third of its reading time
-//   milestone   the learner moved on from a section they had read (Reading.js: "read"), or
-//               milestoneMinutes went by without a decision point while they were active (the timer).
-//               It shows "missing from your notes", a recap quiz, or one item (see lib/lessons.js).
-//   break       (breaks on) back after INACTIVE_FOR_BREAK_MS of "inactive" (no input for 90 s and
-//               more) while the tab stayed in front, the camera's alertness low vigilant or drowsy
-//               (only with "camera when on"), or breakMinutes went by (the break timer)
-//   test, break_test   the testing strip's "Show a lesson" and "Show a break" buttons (always shown)
-//
-// Where confused, disengaged and the camera's tiredness come from depends on the session's setting
-// "lesson triggers from" (conditions.lessonSource, see LiveState.js). Every decision records what
-// noticed the moment (triggerSource): button (I'm stuck), notes (the notes check), reading (moved on
-// quickly, or after reading a section), timer (the milestone or break timer), inactivity, text or
-// camera (the live state's source for the state that fired), test.
-//
-// The server decides; lesson moments at most one every few minutes (Settings), breaks at most one
-// every 15 minutes, and by chance some are held back: no card, but recorded, so shown and held-back
-// moments can be compared later. About 2 minutes after every break moment, shown (after the break)
-// or held back, a check-in comes (label after_break, CheckIns.js), for the before and after.
-// No lesson while the session is paused (the quiz, the last questions), a check-in is open, or
-// another lesson is open; and no check-in while a lesson is open (StudyApp.js). During a break the
-// lecture is covered and its reading time stops (onBreakChange, StudyApp.js).
-//
-// Recorded (lesson events):
-//   label "decision"  lessonId, trigger, triggerSource, sectionId, decision (show | hold), probability,
-//                     itemId, itemKind, itemIds (a recap's questions)
-//   label "response"  lessonId, itemId, itemKind, sectionId, outcome, responseMs, and by kind:
-//     question     outcome correct | wrong, lessonAnswer (the option chosen, as written)
-//     flashcard    knew | didnt_know            explanation, example   got_it | still_unclear
-//     recap        answered (all questions), score, total, recapAnswers ("s3-q2:1:1;s1-q2:0:0":
-//                  question, option chosen as written, 1 right / 0 not), itemIds
-//     notes_gap    will_add (the cursor goes to the notes) | not_needed
-//     break        took_break (the countdown ran out or "I'm back"), breakMs | skipped ("Not now")
-//     every kind   closed, interrupted (the session moved on), session_end
-//   marker "lesson_go_to_page" (page): a recap's "Go to page" button
-//
-//   <LessonsProvider paused={...} onOpenChange={...} onBreakChange={...}> … </LessonsProvider>
-//   const lessons = useLessons();   { on, breaksOn, open, shown, held, nextAt, last, triggersFrom }
-
 import {
   createContext,
   useCallback,
@@ -79,12 +31,12 @@ import "./lessons.css";
 
 export const SHOW_LESSON_NOW = "studylog:show-lesson";
 export const SHOW_BREAK_NOW = "studylog:show-break";
-export const GO_TO_PAGE = "studylog:go-to-page"; // PdfViewer.js listens: { page }
-const LOOK_EVERY_MS = 15000; // how often the live state and the timers are looked at
-const SKIMMED_SHARE = 1 / 3; // moved on after less than this share of a section's reading time
-const SKIM_MIN_WORDS = 60; // shorter sections (a heading, a short list) don't count (skimmed or read)
-const INACTIVE_FOR_BREAK_MS = 60000; // "inactive" this long (so no input for 2.5 minutes), then back
-const AFTER_BREAK_MS = 2 * 60000; // the check-in after a break moment
+export const GO_TO_PAGE = "studylog:go-to-page";
+const LOOK_EVERY_MS = 15000;
+const SKIMMED_SHARE = 1 / 3;
+const SKIM_MIN_WORDS = 60;
+const INACTIVE_FOR_BREAK_MS = 60000;
+const AFTER_BREAK_MS = 2 * 60000;
 
 const EMPTY = {
   on: false,
@@ -116,7 +68,7 @@ export function LessonsProvider({
   const reading = useReading();
   const attention = useAttention();
   const notes = useNotesCheck();
-  const [lesson, setLesson] = useState(null); // the open card
+  const [lesson, setLesson] = useState(null);
   const [stats, setStats] = useState({
     shown: 0,
     held: 0,
@@ -128,12 +80,12 @@ export function LessonsProvider({
   const sessionId = session?.sessionId;
 
   const busy = useRef(false);
-  const lastT = useRef(null); // the last lesson decision point, on the session's clock
-  const lastBreakT = useRef(null); // the last break decision point
+  const lastT = useRef(null);
+  const lastBreakT = useRef(null);
   const checkInOpen = useRef(false);
-  const noItem = useRef(new Set()); // "trigger:section" with nothing left to show
+  const noItem = useRef(new Set());
   const lessonRef = useRef(null);
-  const progress = useRef({}); // what the open card has recorded so far (e.g. a recap's answers)
+  const progress = useRef({});
   const pausedRef = useRef(paused);
   const readingRef = useRef(reading);
   const liveRef = useRef(live);
@@ -157,7 +109,7 @@ export function LessonsProvider({
     const i = sections.findIndex((s) => s.id === sectionId);
     return i < 0 ? null : { number: i + 1, title: sections[i].title };
   };
-  // The sections read so far (Reading.js: "read"), in the order of the lecture
+
   const readIds = () => {
     const { sections, seconds } = readingRef.current;
     return (sections ?? [])
@@ -165,7 +117,6 @@ export function LessonsProvider({
       .map((s) => s.id);
   };
 
-  // ----- a moment: ask the server -----
   const request = useCallback(
     async (trigger, sectionId, triggerSource) => {
       const isBreak = BREAK_TRIGGERS.includes(trigger);
@@ -207,7 +158,7 @@ export function LessonsProvider({
         if (data.decision !== "show" && data.decision !== "hold") {
           if (data.reason === "no item left" && !isBreak)
             noItem.current.add(`${trigger}:${sectionId}`);
-          if (data.reason === "too soon") last.current = last.current ?? t; // e.g. after a page reload
+          if (data.reason === "too soon") last.current = last.current ?? t;
           setStats((s) => ({ ...s, last: data.reason }));
           return;
         }
@@ -248,7 +199,6 @@ export function LessonsProvider({
           shownAt: nowEpochMs(),
         };
         if (pausedRef.current || checkInOpen.current) {
-          // the session moved on while the server decided: the card never appeared
           log("lesson", {
             target: "page",
             label: "response",
@@ -264,7 +214,6 @@ export function LessonsProvider({
         progress.current = {};
         setLesson({ ...card, responded: false });
       } catch {
-        // offline for a moment: the moment passes
       } finally {
         busy.current = false;
       }
@@ -274,7 +223,6 @@ export function LessonsProvider({
   const requestRef = useRef(request);
   requestRef.current = request;
 
-  // ----- the learner's answer, and closing the card -----
   const respond = useCallback(
     (outcome, extra = {}) => {
       const open = lessonRef.current;
@@ -318,7 +266,6 @@ export function LessonsProvider({
     onOpenChange?.(Boolean(lesson));
   }, [lesson, onOpenChange]);
 
-  // the session moved on (the last questions, the quiz): an open card closes
   useEffect(() => {
     if (paused && lessonRef.current) close("interrupted");
   }, [paused, close]);
@@ -328,9 +275,6 @@ export function LessonsProvider({
     [registerBeforeEnd, respond],
   );
 
-  // ----- the moments -----
-  // "I'm stuck", check-ins opening and closing, moving on from a section (skimmed: disengaged;
-  // read: a milestone, once per section)
   const milestoned = useRef(new Set());
   useEffect(() => {
     let previous = null;
@@ -364,7 +308,6 @@ export function LessonsProvider({
     });
   }, [onEvent]);
 
-  // a new wrong or partly correct note (only ones judged after the page opened)
   const openedAt = useRef(Date.now());
   const seenProblems = useRef(new Set());
   useEffect(() => {
@@ -377,8 +320,6 @@ export function LessonsProvider({
     }
   }, [notes.problems]);
 
-  // the live state (text only, or with the camera: see the setting), every 15 s: a confused or
-  // disengaged moment, or (breaks on) the camera's tiredness
   useEffect(() => {
     if (!on && !breaksOn) return;
     const timer = setInterval(() => {
@@ -391,8 +332,6 @@ export function LessonsProvider({
     return () => clearInterval(timer);
   }, [on, breaksOn]);
 
-  // the timers, while the learner is active: milestoneMinutes without a lesson decision point,
-  // breakMinutes without a break decision point
   useEffect(() => {
     if (!on && !breaksOn) return;
     const timer = setInterval(() => {
@@ -406,7 +345,6 @@ export function LessonsProvider({
     return () => clearInterval(timer);
   }, [on, breaksOn, session, sessionT]);
 
-  // back after a long stretch without any input (the tab stayed in front): a break moment
   const inactiveSince = useRef(null);
   useEffect(() => {
     if (!breaksOn) return;
@@ -420,7 +358,6 @@ export function LessonsProvider({
     }
   }, [attention.state, breaksOn]);
 
-  // the testing strip's buttons
   useEffect(() => {
     const onTest = () => requestRef.current("test", sectionHere(), "test");
     const onTestBreak = () =>
@@ -478,7 +415,6 @@ export function useLessons() {
   return useContext(LessonsContext);
 }
 
-// For the testing strip, e.g. "2 shown, 1 held back, next possible in 3 min; triggers: text only; breaks on"
 export function describeLessons(
   { on, breaksOn, open, shown, held, nextAt, last, triggersFrom: from },
   t,
@@ -493,8 +429,6 @@ export function describeLessons(
   return `${lessons}${shown} shown, ${held} held back${open ? ", one open" : ""}${next}${note}; triggers: ${source}${breaksOn ? "; breaks on" : ""}`;
 }
 
-// ---------------------------------------------------------------- the cards
-
 const HEADINGS = {
   question: "Quick check",
   flashcard: "Flashcard",
@@ -505,7 +439,6 @@ const HEADINGS = {
   break: "Time for a short break",
 };
 
-// The options of a check question in an order of their own (the same for the same lesson)
 function shuffled(count, seed) {
   let h = 2166136261;
   for (let i = 0; i < seed.length; i++)
@@ -519,7 +452,6 @@ function shuffled(count, seed) {
   return order;
 }
 
-// One multiple-choice question: the options, then whether the choice was right
 function Choices({ question, seed, picked, onPick }) {
   const order = useMemo(
     () => shuffled(question.options.length, seed),
@@ -747,7 +679,7 @@ const breakWords = (seconds) =>
   seconds % 60 === 0 ? `${seconds / 60}-minute` : `${seconds}-second`;
 
 function OneQuestion({ lesson, onRespond, onClose }) {
-  const [picked, setPicked] = useState(null); // the option chosen (as written)
+  const [picked, setPicked] = useState(null);
   const { item } = lesson;
   return (
     <>
@@ -817,11 +749,10 @@ function Flashcard({ item, onRespond, onClose }) {
   );
 }
 
-// A recap: the questions one at a time, then the score and where to look again
 function Recap({ lesson, onRespond, onClose, onProgress, onGoToPage }) {
   const questions = lesson.item.questions;
   const [at, setAt] = useState(0);
-  const [answers, setAnswers] = useState([]); // the option chosen for each question so far
+  const [answers, setAnswers] = useState([]);
   const done = answers.length === questions.length && at >= questions.length;
   const score = answers.filter((a, i) => a === questions[i].answer).length;
   const record = (list) => ({
@@ -909,7 +840,6 @@ function Recap({ lesson, onRespond, onClose, onProgress, onGoToPage }) {
   );
 }
 
-// The break itself: the lecture covered, a countdown, "I'm back"
 function BreakTime({ lesson, onDone }) {
   const seconds = lesson.item.seconds ?? 60;
   const startedAt = useRef(Date.now());

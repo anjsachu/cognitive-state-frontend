@@ -1,21 +1,5 @@
 "use client";
 
-// components/study/MediaControls.js
-// Camera and microphone switches in the top bar. Records only WHEN each one is on or off
-// (a "modality" event with camera: true/false and mic: true/false), never any picture or sound.
-// The text-only models use this to know which other signals were available at each moment.
-// A switch only works if the learner agreed to it on the start form.
-//
-// The camera and voice models use the same streams: every change is announced as a browser
-// event "studylog:media" with detail { camera: MediaStream | null, mic: MediaStream | null }, which
-// NeuraConnection.js passes on to the NEURA backend. Their predictions come back through
-// ModelStates.js; only the predictions are recorded.
-//
-// The label of each modality event says what happened:
-//   start, camera_on, camera_off, camera_lost (unplugged or permission taken away),
-//   camera_denied (browser blocked it), camera_unavailable (no camera), session_end
-//   and the same with mic_…
-
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLogger } from "./LoggerProvider.js";
 import { Icon, cx } from "./ui.js";
@@ -23,7 +7,7 @@ import { Icon, cx } from "./ui.js";
 const NAMES = { camera: "camera", mic: "microphone" };
 const LABELS = { camera: "Camera", mic: "Microphone" };
 const ICONS = { camera: "camera", mic: "mic" };
-// The camera as the dashboard asks for it (the face models were used with this picture size)
+
 const ASK = {
   camera: {
     video: {
@@ -45,7 +29,7 @@ export default function MediaControls() {
   const alive = useRef(false);
   const videoRef = useRef(null);
   const [on, setOn] = useState({ camera: false, mic: false });
-  const [busy, setBusy] = useState(null); // "camera" or "mic" while the browser is asking
+  const [busy, setBusy] = useState(null);
   const [message, setMessage] = useState(null);
 
   const allowed = {
@@ -64,7 +48,6 @@ export default function MediaControls() {
     [log],
   );
 
-  // Tells the camera and voice models which streams are running now
   const announce = useCallback(() => {
     window.dispatchEvent(
       new CustomEvent(MEDIA_EVENT, {
@@ -83,7 +66,6 @@ export default function MediaControls() {
     [logState, announce],
   );
 
-  // Stops one stream. Returns true if it was running.
   const stopStream = useCallback((kind) => {
     const stream = streams.current[kind];
     if (!stream) return false;
@@ -95,7 +77,6 @@ export default function MediaControls() {
     return true;
   }, []);
 
-  // At the start of every session (and after a reload) both are off
   useEffect(() => {
     if (!session) return;
     alive.current = true;
@@ -122,7 +103,6 @@ export default function MediaControls() {
     };
   }, [session, logState, registerBeforeEnd, stopStream, announce]);
 
-  // Show the camera picture (only on this screen)
   useEffect(() => {
     if (videoRef.current)
       videoRef.current.srcObject = on.camera ? streams.current.camera : null;
@@ -139,7 +119,6 @@ export default function MediaControls() {
     try {
       const stream = await navigator.mediaDevices.getUserMedia(ASK[kind]);
       if (!alive.current) {
-        // the session ended while the browser was asking
         stream.getTracks().forEach((track) => track.stop());
         return;
       }

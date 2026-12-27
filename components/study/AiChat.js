@@ -1,17 +1,5 @@
 "use client";
 
-// components/study/AiChat.js
-// The "Ask the AI" box. Records:
-// - typing in the question box, exactly like the notes (target "ai"), see lib/client/typingLogger.js
-// - each question sent (ai_question) and each answer shown (ai_answer_shown, with the wait in ms)
-// - selecting and copying from the conversation, so a paste into the notes shows pasteSource "ai"
-// Question and answer texts are stored only with text consent.
-// The conversation is kept in this browser tab, so a reload doesn't lose it.
-// The last few questions and answers go with each new question, so the AI can follow up
-// ("and the second one?"). Which AI answers is set up in lib/ai.js and .env.local.
-// Each question is also labelled by the AI (engaged, bored, confused, frustrated, emotion; see
-// lib/questionLabel.js): the labels go to the live state as "text" predictions (LiveState.js).
-
 import { useEffect, useRef, useState } from "react";
 import { useLogger } from "./LoggerProvider.js";
 import { attachTypingLogger } from "../../lib/client/typingLogger.js";
@@ -21,11 +9,10 @@ import { Icon, cx } from "./ui.js";
 import labelSpec from "../../lib/labels.json";
 
 const MAX_QUESTION_LENGTH = 2000;
-const HISTORY_MESSAGES = 6; // the last 3 questions and answers
+const HISTORY_MESSAGES = 6;
 const BASE = { target: "ai" };
 const chatKey = (sessionId) => `studylog:ai:${sessionId}`;
 
-// A short id that pairs a question with its answer
 function newChatId() {
   return (
     globalThis.crypto?.randomUUID?.().slice(0, 8) ??
@@ -45,10 +32,8 @@ const BUBBLE = { you: "student", ai: "ai", error: "error" };
 const STATES = Object.keys(labelSpec.states).filter(
   (name) => labelSpec.states[name].fromLevel,
 );
-const LEVELS = labelSpec.levels.values; // the AI gives 0-3: very_low, low, high, very_high
+const LEVELS = labelSpec.levels.values;
 
-// Asks for the AI's labels of a question and passes them on as "text" predictions.
-// Runs alongside the answer; if it fails there is simply no label for this question.
 function labelForLiveState({ sessionId, question, previous, chatId }) {
   fetch("/api/ai/label", {
     method: "POST",
@@ -88,7 +73,7 @@ export default function AiChat() {
   const boxRef = useRef(null);
   const listRef = useRef(null);
   const typingRef = useRef(null);
-  const answerToLog = useRef(null); // logged once the answer is on screen
+  const answerToLog = useRef(null);
   const ended = useRef(false);
 
   const [messages, setMessages] = useState(() =>
@@ -97,10 +82,16 @@ export default function AiChat() {
   const [waiting, setWaiting] = useState(false);
   const [hasText, setHasText] = useState(false);
 
-  const storeText = session?.consent?.storeText === true;
-  const testMode = session?.ui?.aiTestMode !== false; // no real AI set up on the server
+  const fitBox = () => {
+    const box = boxRef.current;
+    if (!box) return;
+    box.style.height = "auto";
+    box.style.height = `${box.scrollHeight + 2}px`;
+  };
 
-  // ----- typing in the question box -----
+  const storeText = session?.consent?.storeText === true;
+  const testMode = session?.ui?.aiTestMode !== false;
+
   useEffect(() => {
     if (!session) return;
     ended.current = false;
@@ -113,10 +104,8 @@ export default function AiChat() {
     const unregisterEnd = registerBeforeEnd(() => {
       ended.current = true;
       try {
-        sessionStorage.removeItem(chatKey(session.sessionId)); // don't leave the chat on a shared computer
-      } catch {
-        // nothing to remove
-      }
+        sessionStorage.removeItem(chatKey(session.sessionId));
+      } catch {}
     });
     return () => {
       typing.detach();
@@ -125,7 +114,6 @@ export default function AiChat() {
     };
   }, [session, log, registerBeforeEnd, storeText]);
 
-  // ----- selecting and copying in the conversation -----
   useEffect(() => {
     const list = listRef.current;
     const onMouseUp = (e) => {
@@ -145,7 +133,6 @@ export default function AiChat() {
     };
   }, [log]);
 
-  // ----- after each change: keep the chat in this tab, log a new answer, scroll down -----
   useEffect(() => {
     if (session && !ended.current) {
       try {
@@ -153,9 +140,7 @@ export default function AiChat() {
           chatKey(session.sessionId),
           JSON.stringify(messages),
         );
-      } catch {
-        // storage full or blocked: the chat is still on screen
-      }
+      } catch {}
     }
 
     const shown = answerToLog.current;
@@ -200,10 +185,10 @@ export default function AiChat() {
       chatId,
     });
 
-    // Empty the box. The page changed it (not the learner), so tell the typing logger.
     box.value = "";
     typingRef.current?.setText("");
     setHasText(false);
+    fitBox();
     setMessages((list) => [
       ...list,
       { id: `${chatId}-q`, role: "you", text: question },
@@ -251,7 +236,6 @@ export default function AiChat() {
   }
 
   function onKeyDown(e) {
-    // Enter sends, Shift+Enter starts a new line
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
       send();
@@ -314,7 +298,10 @@ export default function AiChat() {
           placeholder="Type a question… (Enter to send, Shift+Enter for a new line)"
           aria-label="Question for the AI"
           onKeyDown={onKeyDown}
-          onChange={(e) => setHasText(e.target.value.trim().length > 0)}
+          onChange={(e) => {
+            setHasText(e.target.value.trim().length > 0);
+            fitBox();
+          }}
         />
         <button
           type="submit"

@@ -1,11 +1,5 @@
 "use client";
 
-// components/study/StudyHeader.js
-// The bar at the top of a running session: the participant code, whether the work
-// is being saved, "I'm stuck" (if switched on in the settings), the camera and
-// microphone switches, and "End session". After "Yes, end session", onEnd() opens the
-// questions at the end (see StudyApp.js), which then end the session.
-
 import { useState } from "react";
 import { useLogger, useLoggerStatus } from "./LoggerProvider.js";
 import MediaControls from "./MediaControls.js";

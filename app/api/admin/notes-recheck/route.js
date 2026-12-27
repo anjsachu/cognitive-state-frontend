@@ -1,19 +1,3 @@
-// app/api/admin/notes-recheck/route.js
-// Researcher only (needs ADMIN_TOKEN). A tool for trying the notes check's rules: it places and
-// judges notes that were already checked again, exactly as the notes check would (lib/notesCheck.js),
-// with the current rules (lib/notesCheck.json) or with other rules or another reasoning effort sent
-// along, and returns the verdicts. Used by simulator/recheck-notes.mjs, so different rules can be
-// compared on the same notes. Nothing is stored, and it doesn't count towards the session's AI requests.
-// Only for simulated learners' sessions (P800-P899). It uses the site's AI (AI_ settings).
-//
-//   POST /api/admin/notes-recheck
-//   { sessionId, notes: [{ id, text, typedSectionId }], rules?: { version, instructions: [...] }, effort? }
-//   → { model, version, usage, notes: [{ id, sectionId, placedBy, match, verdict, reason, check, quoteFound }] }
-//   effort: none, minimal, low, medium or high instead of reasoningEffort in lib/notesCheck.json
-//   usage: { requests, promptTokens, completionTokens, reasoningTokens } (when the AI service says)
-//   check: the AI's comparison before its verdict (notes-4 and later)
-//   quoteFound (partly and wrong only): the reason quotes words that are in the section's text
-
 import { requireAdmin } from "../../../../lib/adminAuth.js";
 import { getDb, COLLECTIONS } from "../../../../lib/mongodb.js";
 import { AiError, aiStatus } from "../../../../lib/ai.js";
@@ -32,7 +16,6 @@ const MAX_NOTE_CHARS = 3000;
 const MAX_RULES_CHARS = 20000;
 const EFFORTS = ["none", "minimal", "low", "medium", "high"];
 
-// Does the reason quote words of the text? ("..." “...” „...“ «...» or '...'; a quote cut with … counts in parts)
 function quoteFound(reason, text) {
   const quotes = [
     ...String(reason ?? "").matchAll(/["“„«]([^"“”„«»]{3,})["”“»]/g),

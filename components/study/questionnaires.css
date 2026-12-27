@@ -1,7 +1,3 @@
-/* components/study/questionnaires.css
-   "About you" at the start and the questions at the end (see Questionnaires.js).
-   The colours (--teal, --muted, …) come from .root in study.css. */
-
 .questionList {
   display: flex;
   flex-direction: column;

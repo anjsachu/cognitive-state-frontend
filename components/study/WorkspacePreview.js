@@ -1,8 +1,3 @@
-// components/study/WorkspacePreview.js
-// An empty copy of the study workspace, shown behind the dialogs
-// before a session starts. Nothing in it works or is recorded.
-// The class names come from components/study/study.css (imported in app/study/page.js).
-
 import { Icon } from "./ui.js";
 
 export default function WorkspacePreview() {
